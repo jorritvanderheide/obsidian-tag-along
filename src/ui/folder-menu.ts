@@ -1,7 +1,8 @@
-import { Menu, Notice } from 'obsidian';
+import { type Menu, Notice } from 'obsidian';
 import type { FolderNode, TagTree } from '../core/tree';
 import type { PluginHost } from '../host';
 import { IconModal } from './icon-modal';
+import { explorerMenu, setSectionSubmenu } from './menu-bridge';
 
 /** The icon chosen for a folder, looked up by the tags it stands for, deepest first. */
 export function folderIcon(icons: Record<string, string>, tree: TagTree, node: FolderNode): string | undefined {
@@ -11,9 +12,62 @@ export function folderIcon(icons: Record<string, string>, tree: TagTree, node: F
 		.find((icon) => icon !== undefined);
 }
 
-/** Shows the right-click menu of a tag folder: where it sits in the tree, its icon, and hiding it. */
-export function showFolderMenu(evt: MouseEvent, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
-	const menu = new Menu();
+/**
+ * Making things inside a tag folder, or at the top of the tree, like the New... items of the file
+ * explorer. What other plugins make, such as a drawing, is added by `addOthers`.
+ */
+export interface CreateActions {
+	newNote: () => void;
+	newFolder: () => void;
+	addOthers: (menu: Menu) => void;
+}
+
+/**
+ * What the folder menu can do to the notes: these change notes, where the other items only change
+ * settings. They follow the file explorer's menu of a folder, acting on the folder's tag.
+ */
+export interface FolderActions {
+	rename: () => void;
+	/** Deleting the folder's tag, or the tags of all selected folders. */
+	delete: { title: string; run: () => void };
+	/** Making things in the folder, where the folder takes them. */
+	create?: CreateActions;
+	/** Giving every note of the folder the folder's tag with -1 added. */
+	makeCopy: () => void;
+	/** Moving the folder into another tag folder, which changes the nesting of its tag. */
+	moveTo: () => void;
+	/** Searching the notes of the folder, when core Search is on. */
+	search?: () => void;
+	/** Bookmarking the folder in Tag Along, or removing that bookmark, when core Bookmarks is on. */
+	bookmark?: { title: string; run: () => void };
+}
+
+/**
+ * Shows the right-click menu of a tag folder: the items of a folder in the file explorer, acting on
+ * its tag, then where it sits in the tree, its icon, and hiding it.
+ */
+export function showFolderMenu(
+	evt: MouseEvent,
+	plugin: PluginHost,
+	tree: TagTree,
+	node: FolderNode,
+	actions: FolderActions,
+): void {
+	const menu = explorerMenu();
+	if (actions.create) addCreateItems(menu, actions.create);
+	menu.addItem((item) => item.setSection('action').setTitle('Make a copy').setIcon('lucide-files').onClick(actions.makeCopy));
+	menu.addItem((item) =>
+		item.setSection('action').setTitle('Move folder to...').setIcon('lucide-folder-tree').onClick(actions.moveTo),
+	);
+	const { bookmark, search } = actions;
+	if (bookmark) {
+		menu.addItem((item) => item.setSection('action').setTitle(bookmark.title).setIcon('lucide-bookmark').onClick(bookmark.run));
+	}
+	if (search) {
+		menu.addItem((item) =>
+			item.setSection('action').setTitle('Search in folder').setIcon('lucide-folder-search').onClick(search),
+		);
+	}
 	addCopyItem(menu, tree, node);
 	addFlatItem(menu, plugin, tree, node);
 	addTopLevelItem(menu, plugin, tree, node);
@@ -23,17 +77,51 @@ export function showFolderMenu(evt: MouseEvent, plugin: PluginHost, tree: TagTre
 	addExclusiveItem(menu, plugin, tree, node);
 	addFilterOnlyItem(menu, plugin, tree, node);
 	addHideItem(menu, plugin, tree, node);
+	menu.addItem((item) =>
+		item.setSection('danger').setTitle('Rename...').setIcon('lucide-edit-3').onClick(actions.rename),
+	);
+	addDeleteItem(menu, actions.delete);
 	menu.showAtMouseEvent(evt);
 }
 
+/** Shows the right-click menu of the empty space around the tree: the New... items of the file explorer. */
+export function showRootMenu(evt: MouseEvent, actions: CreateActions): void {
+	const menu = explorerMenu();
+	addCreateItems(menu, actions);
+	menu.showAtMouseEvent(evt);
+}
+
+function addCreateItems(menu: Menu, create: CreateActions): void {
+	menu.addItem((item) => item.setSection('action-primary').setTitle('New note').setIcon('lucide-edit').onClick(create.newNote));
+	menu.addItem((item) =>
+		item.setSection('action-primary').setTitle('New folder').setIcon('lucide-folder-open').onClick(create.newFolder),
+	);
+	create.addOthers(menu);
+}
+
+/** Shows the right-click menu of several selected tag folders. */
+export function showFoldersMenu(evt: MouseEvent, remove: FolderActions['delete']): void {
+	const menu = explorerMenu();
+	addDeleteItem(menu, remove);
+	menu.showAtMouseEvent(evt);
+}
+
+function addDeleteItem(menu: Menu, remove: FolderActions['delete']): void {
+	menu.addItem((item) =>
+		item.setSection('danger').setTitle(remove.title).setIcon('lucide-trash-2').setWarning(true).onClick(remove.run),
+	);
+}
+
+/** Copies the folder's tags, where the file explorer copies a folder's path. */
 function addCopyItem(menu: Menu, tree: TagTree, node: FolderNode): void {
 	const text = tree
 		.pathTags(node)
 		.map((tag) => `#${tag}`)
 		.join(' ');
+	setSectionSubmenu(menu, 'info.copy', 'Copy path', 'lucide-clipboard');
 	menu.addItem((item) =>
 		item
-			.setSection('action')
+			.setSection('info.copy')
 			.setTitle('Copy tags')
 			.setIcon('copy')
 			.onClick(async () => {
@@ -57,7 +145,7 @@ function addFlatItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 					flatFolders: node.isFlat
 						? s.flatFolders.filter((tag) => tag !== target)
 						: [...s.flatFolders, target],
-				}));
+				}), `${node.isFlat ? 'Showed sub-folders of' : 'Flattened'} #${target}`);
 			}),
 	);
 }
@@ -73,7 +161,7 @@ function addTopLevelItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fo
 				.onClick(() => {
 					void plugin.updateSettings((s) => ({
 						topLevelFolders: s.topLevelFolders.filter((tag) => !moved.includes(tag)),
-					}));
+					}), `Moved ${node.label} back into its parent`);
 				}),
 		);
 		return;
@@ -85,7 +173,7 @@ function addTopLevelItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fo
 		item
 			.setTitle('Move to top level')
 			.setIcon('arrow-up-to-line')
-			.onClick(() => void plugin.updateSettings((s) => ({ topLevelFolders: [...s.topLevelFolders, target] }))),
+			.onClick(() => void plugin.updateSettings((s) => ({ topLevelFolders: [...s.topLevelFolders, target] }), `Moved #${target} to the top level`)),
 	);
 }
 
@@ -102,7 +190,7 @@ function addPinItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderN
 					folderOrderEnd: node.isPinned
 						? s.folderOrderEnd.filter((ordered) => ordered !== tag)
 						: [...s.folderOrderEnd, tag],
-				}));
+				}), `${node.isPinned ? 'Unpinned' : 'Pinned'} #${tag}`);
 			}),
 	);
 }
@@ -120,7 +208,7 @@ function addSortOrderItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: F
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
 					folderOrder: s.folderOrder.filter((tag) => !placed.includes(tag)),
-				}));
+				}), `Put ${node.label} back in sort order`);
 			}),
 	);
 }
@@ -136,7 +224,7 @@ function addIconItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folde
 			.setIcon('image')
 			.onClick(() => {
 				new IconModal(plugin.app, (icon) => {
-					void plugin.updateSettings((s) => ({ folderIcons: { ...s.folderIcons, [target]: icon } }));
+					void plugin.updateSettings((s) => ({ folderIcons: { ...s.folderIcons, [target]: icon } }), `Set the icon of #${target}`);
 				}).open();
 			}),
 	);
@@ -150,7 +238,7 @@ function addIconItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folde
 					const rest = { ...s.folderIcons };
 					delete rest[current];
 					return { folderIcons: rest };
-				});
+				}, `Removed the icon of #${current}`);
 			}),
 	);
 }
@@ -173,7 +261,7 @@ function addExclusiveItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: F
 						current.length > 0
 							? s.exclusiveFolders.filter((exclusive) => !current.includes(exclusive))
 							: [...s.exclusiveFolders, tag],
-				}));
+				}), current.length > 0 ? `Showed the notes of ${node.label} in all their folders` : `Kept the notes of #${tag} only there`);
 			}),
 	);
 }
@@ -190,8 +278,8 @@ function addFilterOnlyItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: 
 			.setTitle('Show only as filter')
 			.setIcon('filter')
 			.onClick(() => {
-				void plugin.updateSettings((s) => ({ filterOnlyFolders: [...s.filterOnlyFolders, tag] }));
-				new Notice(`#${tag} now only shows up as a filter folder. You can undo this in Settings → Tag Along → Filter-only folders.`);
+				void plugin.updateSettings((s) => ({ filterOnlyFolders: [...s.filterOnlyFolders, tag] }), `Showed #${tag} only as a filter`);
+				new Notice(`#${tag} is now filter-only. Undo in Settings.`);
 			}),
 	);
 }
@@ -204,8 +292,8 @@ function addHideItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 			.setTitle('Hide folder')
 			.setIcon('eye-off')
 			.onClick(() => {
-				void plugin.updateSettings((s) => ({ hiddenFolders: [...s.hiddenFolders, tag] }));
-				new Notice(`#${tag} is hidden now. You can show it again in Settings → Tag Along → Hidden folders.`);
+				void plugin.updateSettings((s) => ({ hiddenFolders: [...s.hiddenFolders, tag] }), `Hid #${tag}`);
+				new Notice(`Hid #${tag}. Show it again in Settings.`);
 			}),
 	);
 }

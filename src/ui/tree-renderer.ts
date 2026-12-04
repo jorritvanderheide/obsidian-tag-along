@@ -18,6 +18,12 @@ export interface RenderState {
 	isExpanded(key: string): boolean;
 	activePath(): string | null;
 	isSelected(path: string): boolean;
+	isFolderSelected(key: string): boolean;
+	/**
+	 * True for a note that was cut and waits to be pasted into another folder, in the folder with key
+	 * `folderKey` (empty at the top of the tree): only the folder it was cut from shows it as cut.
+	 */
+	isCut(path: string, folderKey: string): boolean;
 	showNoteCount(): boolean;
 	iconFor(node: FolderNode): string | undefined;
 }
@@ -109,9 +115,18 @@ export class TreeRenderer {
 	/** An id that finds the same row again after a redraw. */
 	rowId(el: HTMLElement): string {
 		if (el.dataset.key !== undefined) return `folder:${el.dataset.key}`;
+		return noteRowId(this.parentKey(el), el.dataset.path ?? '');
+	}
+
+	/** The folder a note row is drawn in; undefined at the top of the tree. */
+	folderOfNoteRow(el: HTMLElement): FolderRow | undefined {
+		const key = this.parentKey(el);
+		return key === '' ? undefined : this.folderRows.get(key);
+	}
+
+	private parentKey(el: HTMLElement): string {
 		const parent = el.parentElement?.parentElement?.closest('.nav-folder');
-		const parentKey = parent?.querySelector<HTMLElement>(':scope > .nav-folder-title')?.dataset.key ?? '';
-		return noteRowId(parentKey, el.dataset.path ?? '');
+		return parent?.querySelector<HTMLElement>(':scope > .nav-folder-title')?.dataset.key ?? '';
 	}
 
 	findRow(id: string): HTMLElement | undefined {
@@ -123,10 +138,19 @@ export class TreeRenderer {
 		return Array.from(this.rootEl.querySelectorAll<HTMLElement>('.nav-file-title'));
 	}
 
-	/** Re-applies the selection highlight to every drawn note. */
+	/** Tag folder rows in the order they are shown. */
+	folderRowsInOrder(): HTMLElement[] {
+		return this.rowsInOrder().filter((el) => this.folderRows.get(el.dataset.key ?? '\x00')?.node.kind === 'folder');
+	}
+
+	/** Re-applies the selection highlight to every drawn row, and the look of cut notes. */
 	updateSelection(): void {
+		for (const [key, row] of this.folderRows) setSelected(row.selfEl, this.state.isFolderSelected(key));
 		for (const [path, rows] of this.noteRows) {
-			for (const el of rows) setSelected(el, this.state.isSelected(path));
+			for (const el of rows) {
+				setSelected(el, this.state.isSelected(path));
+				el.toggleClass('tag-along-cut', this.state.isCut(path, this.parentKey(el)));
+			}
 		}
 	}
 
@@ -158,6 +182,7 @@ export class TreeRenderer {
 			attr: { 'data-key': node.key, role: 'treeitem', 'aria-expanded': String(expanded) },
 		});
 		this.setDepth(selfEl, depth);
+		if (node.kind === 'folder') setSelected(selfEl, this.state.isFolderSelected(node.key));
 		// A custom icon takes the place of the collapse arrow. Without `collapse-icon` it is not rotated.
 		const icon = this.state.iconFor(node);
 		const iconEl = selfEl.createDiv({
@@ -196,6 +221,7 @@ export class TreeRenderer {
 		this.setDepth(selfEl, depth);
 		selfEl.toggleClass('is-active', note.path === this.state.activePath());
 		setSelected(selfEl, this.state.isSelected(note.path));
+		selfEl.toggleClass('tag-along-cut', this.state.isCut(note.path, this.parentKey(selfEl)));
 		selfEl.createDiv({ cls: 'tree-item-inner nav-file-title-content', text: note.name });
 
 		const rows = this.noteRows.get(note.path);

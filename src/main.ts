@@ -1,5 +1,7 @@
 import { debounce, Notice, Plugin, TFile, TFolder } from 'obsidian';
 import { LastResult } from './core/cache';
+import { parseTagBookmark, TAG_LINK_ACTION } from './core/folder-actions';
+import { UndoHistory } from './core/history';
 import { fixFolderCase, renameFolderPaths } from './core/paths';
 import type { PluginHost } from './host';
 import { TagTree } from './core/tree';
@@ -7,13 +9,27 @@ import { NoteIndex } from './note-index';
 import {
 	applySettingsChange,
 	DEFAULT_SETTINGS,
+	dropUsedEmptyFolders,
 	migrateSettings,
+	reapplySettings,
+	revertSettings,
 	type SettingsChange,
+	type SettingsUndo,
+	settingsUndo,
 	type TagAlongSettings,
 } from './settings';
+import { ownMenus } from './ui/menu-bridge';
 import { TagAlongSettingTab } from './ui/settings-tab';
 import { registerTagClicks } from './tag-clicks';
 import { TagAlongView, VIEW_TYPE } from './ui/view';
+import { isEmptyStep, runRedo, runUndo, type UndoStep, undoStep } from './undo';
+
+/**
+ * How many changes Undo, and Redo, can take back. They are kept in memory until Obsidian closes.
+ * A step holds the full text of every note it changed, so renaming a tag in thousands of notes
+ * makes one big step; a short history keeps the worst case small.
+ */
+const UNDO_LIMIT = 10;
 
 export default class TagAlongPlugin extends Plugin implements PluginHost {
 	settings: TagAlongSettings = DEFAULT_SETTINGS;
@@ -23,6 +39,9 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 		(_version: number, settings: TagAlongSettings) => new TagTree(this.index.visibleNotes(), settings),
 	);
 	private settingTab!: TagAlongSettingTab;
+	private readonly history = new UndoHistory<UndoStep>(UNDO_LIMIT);
+	/** Set while a step is being undone or redone, so a second press doesn't race it. */
+	private undoing = false;
 
 	tree(): TagTree {
 		return this.trees.get(this.index.version, this.settings);
@@ -30,6 +49,7 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 
 	private readonly refreshViews = debounce(
 		() => {
+			this.dropUsedEmptyFolders();
 			for (const view of this.views()) view.refresh();
 		},
 		100,
@@ -74,17 +94,27 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 		this.addCommand({
 			id: 'toggle-compact-folders',
 			name: 'Toggle compact folders',
-			callback: () => void this.updateSettings((s) => ({ compactFolders: !s.compactFolders })),
+			callback: () => void this.updateSettings((s) => ({ compactFolders: !s.compactFolders }), 'Toggled compact folders'),
 		});
 		this.addCommand({
 			id: 'toggle-filter-folders',
 			name: 'Toggle filter folders',
-			callback: () => void this.updateSettings((s) => ({ filterFolders: !s.filterFolders })),
+			callback: () => void this.updateSettings((s) => ({ filterFolders: !s.filterFolders }), 'Toggled filter folders'),
+		});
+		this.addCommand({
+			id: 'undo',
+			name: 'Undo last change',
+			callback: () => void this.undo(),
+		});
+		this.addCommand({
+			id: 'redo',
+			name: 'Redo last undone change',
+			callback: () => void this.redo(),
 		});
 
 		this.registerEvent(
 			this.app.workspace.on('file-menu', (menu, file, _source, leaf) => {
-				if (!(file instanceof TFile) || leaf?.view instanceof TagAlongView) return;
+				if (!(file instanceof TFile) || ownMenus.has(menu) || leaf?.view instanceof TagAlongView) return;
 				if (!this.tree().pathToNote(file.path)) return;
 				menu.addItem((item) =>
 					item
@@ -96,6 +126,11 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 			}),
 		);
 		registerTagClicks(this);
+		// Bookmarks of tag folders are links that open the folder here.
+		this.registerObsidianProtocolHandler(TAG_LINK_ACTION, (params) => {
+			const tag = parseTagBookmark(params);
+			if (tag) void this.revealTag(tag);
+		});
 
 		this.app.workspace.onLayoutReady(() => {
 			void this.fixFolderCase();
@@ -119,18 +154,78 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 	 * Validates, saves and applies a settings change. Pass a function when the new value depends on
 	 * the current settings, so a change never overwrites a newer one.
 	 */
-	async updateSettings(change: SettingsChange): Promise<void> {
+	async updateSettings(change: SettingsChange, undoLabel?: string): Promise<SettingsUndo | undefined> {
 		const previous = this.settings;
 		this.settings = applySettingsChange(previous, change);
-		if (JSON.stringify(previous) === JSON.stringify(this.settings)) {
+		const undo = settingsUndo(previous, this.settings);
+		if (!undo) {
 			this.refreshViews();
-			return;
+			return undefined;
 		}
+		if (undoLabel !== undefined) this.remember(undoStep(undoLabel, { settings: undo }));
 		await this.saveData(this.settings);
 		if (previous.showNoteTitles !== this.settings.showNoteTitles) this.index.rebuild();
 		// Lists in the settings tab are part of its definitions, which Obsidian only rebuilds on update().
 		this.settingTab.update();
 		this.refreshViews();
+		return undo;
+	}
+
+	/**
+	 * A folder made with New folder is kept by the settings only until a note shown in the tree has its
+	 * tag; after that it goes away with its last note, like any other folder. Not an undo step: undoing
+	 * the change that tagged the note empties the folder, which then goes away.
+	 */
+	private dropUsedEmptyFolders(): void {
+		if (this.settings.emptyFolders.length === 0) return;
+		const patch = dropUsedEmptyFolders(this.settings, this.index.visibleNotes().flatMap((note) => note.tags));
+		// updateSettings refreshes the views again, which finds nothing more to drop.
+		if (patch.emptyFolders) void this.updateSettings(patch);
+	}
+
+	remember(step: UndoStep): void {
+		if (!isEmptyStep(step)) this.history.push(step);
+	}
+
+	/** Takes back the newest change, and says what was undone and what wasn't. */
+	async undo(): Promise<void> {
+		await this.travel('Undone', 'Nothing to undo', () => this.history.undo(), (step) =>
+			runUndo(this.app, step, async (undo) => {
+				await this.updateSettings((s) => revertSettings(s, undo));
+			}),
+		);
+	}
+
+	/** Does the newest undone change again, and says what was redone and what wasn't. */
+	async redo(): Promise<void> {
+		await this.travel('Redone', 'Nothing to redo', () => this.history.redo(), (step) =>
+			runRedo(this.app, step, async (undo) => {
+				await this.updateSettings((s) => reapplySettings(s, undo));
+			}),
+		);
+	}
+
+	/** Runs one undo or redo at a time: a second press waits for nothing and does nothing. */
+	private async travel(
+		done: string,
+		empty: string,
+		take: () => UndoStep | undefined,
+		run: (step: UndoStep) => Promise<string[]>,
+	): Promise<void> {
+		if (this.undoing) return;
+		const step = take();
+		if (!step) {
+			new Notice(empty);
+			return;
+		}
+		this.undoing = true;
+		try {
+			const problems = await run(step);
+			if (problems.length === 0) new Notice(`${done}: ${step.label}`);
+			else new Notice(`Partly ${done.toLowerCase()}: ${step.label}. Left alone: ${problems.join('; ')}`, 10000);
+		} finally {
+			this.undoing = false;
+		}
 	}
 
 	private registerIndexEvents(): void {

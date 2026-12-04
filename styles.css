@@ -72,3 +72,13 @@
 	display: flex;
 	color: var(--icon-color);
 }
+
+/* A cut note waits to be pasted into another folder, like a cut file in a system file manager. */
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-cut {
+	opacity: 0.5;
+}
+
+/* Notes dragged over the top of the tree leave their folder. */
+.workspace-leaf-content[data-type='tag-along-view'] .nav-files-container.is-being-dragged-over {
+	background-color: var(--background-modifier-hover);
+}

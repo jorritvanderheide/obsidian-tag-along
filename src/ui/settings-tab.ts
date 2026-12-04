@@ -6,7 +6,9 @@ import {
 	type SettingDefinitionList,
 	type TFolder,
 } from 'obsidian';
+import type { TagFormat } from '../core/tag-format';
 import type TagAlongPlugin from '../main';
+import type { TagAlongSettings } from '../settings';
 import { ChoiceModal } from './choice-modal';
 
 type FolderListKey = 'includedFolders' | 'excludedFolders';
@@ -20,6 +22,30 @@ type TagListKey =
 	| 'folderOrderEnd'
 	| 'excludedTags';
 type ListKey = TagListKey | FolderListKey;
+
+/** The names the settings show, for what Undo and Redo say they took back. */
+const LIST_NAMES: Record<ListKey, string> = {
+	folderOrder: 'Folder order',
+	folderOrderEnd: 'Pinned to the bottom',
+	topLevelFolders: 'Top-level folders',
+	flatFolders: 'Flat folders',
+	exclusiveFolders: 'Exclusive folders',
+	filterOnlyFolders: 'Filter-only folders',
+	hiddenFolders: 'Hidden folders',
+	includedFolders: 'Included folders',
+	excludedFolders: 'Excluded folders',
+	excludedTags: 'Excluded tags',
+};
+
+const CONTROL_NAMES: Partial<Record<keyof TagAlongSettings, string>> = {
+	compactFolders: 'Compact folders',
+	filterFolders: 'Filter folders',
+	showUntagged: 'Show untagged notes',
+	showNoteTitles: 'Show note titles',
+	showNoteCount: 'Show note counts',
+	tagFormat: 'Format for written tags',
+	openTagsInExplorer: 'Open tags in Tag Along',
+};
 
 export class TagAlongSettingTab extends PluginSettingTab {
 	icon = 'tags';
@@ -175,6 +201,20 @@ export class TagAlongSettingTab extends PluginSettingTab {
 						control: { type: 'toggle', key: 'showNoteCount' },
 					},
 					{
+						name: 'Format for written tags',
+						desc: 'Where Tag Along writes tags it adds.',
+						control: {
+							type: 'dropdown',
+							key: 'tagFormat',
+							options: {
+								'frontmatter-inline': 'Frontmatter inline',
+								'frontmatter-list': 'Frontmatter list',
+								'body-inline': 'Body inline',
+								'body-list': 'Body list',
+							} satisfies Record<TagFormat, string>,
+						},
+					},
+					{
 						name: 'Open tags in Tag Along',
 						desc: 'Clicking a tag in a note opens its folder here, instead of searching for it. Hold Ctrl or Cmd while clicking to search as usual.',
 						control: { type: 'toggle', key: 'openTagsInExplorer' },
@@ -223,7 +263,8 @@ export class TagAlongSettingTab extends PluginSettingTab {
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
-		await this.plugin.updateSettings({ [key]: value });
+		const name = CONTROL_NAMES[key as keyof TagAlongSettings] ?? key;
+		await this.plugin.updateSettings({ [key]: value }, `Changed ${name}`);
 	}
 
 	private list(key: ListKey, names: string[], emptyState: string, addItem?: SettingDefinitionAddItem): SettingDefinitionList {
@@ -232,7 +273,10 @@ export class TagAlongSettingTab extends PluginSettingTab {
 			emptyState,
 			addItem,
 			onDelete: (index) => {
-				void this.plugin.updateSettings((s) => ({ [key]: s[key].filter((_, i) => i !== index) }));
+				void this.plugin.updateSettings(
+					(s) => ({ [key]: s[key].filter((_, i) => i !== index) }),
+					`Removed ${names[index] ?? 'an entry'} from ${LIST_NAMES[key]}`,
+				);
 			},
 			items: names.map((name) => ({ name })),
 		};
@@ -276,7 +320,8 @@ export class TagAlongSettingTab extends PluginSettingTab {
 	}
 
 	private addTo(key: ListKey, value: string): void {
-		void this.plugin.updateSettings((s) => ({ [key]: [...s[key], value] }));
+		const name = key === 'includedFolders' || key === 'excludedFolders' ? value : `#${value}`;
+		void this.plugin.updateSettings((s) => ({ [key]: [...s[key], value] }), `Added ${name} to ${LIST_NAMES[key]}`);
 	}
 }
 

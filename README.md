@@ -90,8 +90,9 @@ folders and filter folders on or off, and expand or collapse all folders.
 The folders in Tag Along are your tags, so arranging them never moves a file.
 Hiding, flattening, pinning, moving or reordering a folder only changes Tag
 Along's own settings. Your notes only change when you rename, copy, move or
-delete one from Tag Along, and those go through Obsidian the same way they do in
-the core file explorer. [Section 11](#11-network-and-file-disclosure) lists
+delete one from Tag Along, when you drag or paste a note into a folder, which
+changes its tags, and when you rename or delete a folder, which changes that tag
+in every note that has it. [Section 11](#11-network-and-file-disclosure) lists
 exactly what it changes and when.
 
 It doesn't connect to the internet and doesn't run any programs.
@@ -184,16 +185,34 @@ If you want to work on the plugin:
 
 ### 5.4 Working with notes
 
-- **The menu you know** - Right-click a note for the same menu as in the core
-  file explorer, including what other plugins add.
-- **Several notes at once** - Alt-click and Shift-click to select notes, then
-  delete, move or drag them together.
+- **The menus you know** - Right-click a note, a folder or the empty space
+  below the tree for the same menu as in the core file explorer, including what
+  other plugins add. On a folder they act on its tag: **New note** makes a note
+  with the tag, **Make a copy** gives its notes the tag with `-1` added, **Move
+  folder to...** moves the tag inside another, **Bookmark** saves a link that
+  opens the folder here, and **Search in folder** searches for the tag. **Move
+  file to...** on a note moves it to another tag folder. Other plugins' New...
+  items, like Excalidraw's **Create new drawing**, make their file where
+  Obsidian puts new notes and give it the folder's tag. Their items that do
+  something to a real folder aren't shown.
+- **Several at once** - Alt-click and Shift-click to select notes, then
+  delete, drag, move, cut, copy or paste them together. Notes selected in different
+  folders each leave the folder they were selected in. Select folders the same
+  way to delete several at once.
+- **Move notes between folders** - Drag a note from `Notes` to `Development`, and
+  its `notes` tag becomes `development`. Hold Ctrl (Option on macOS) to copy it
+  instead: it gets `development` and keeps `notes`. Cut, copy and paste do the
+  same. Drop a note at the top of the tree to take it out of its folder.
+- **Make, rename and delete folders** - **New folder**, in the menu of a
+  folder or of the empty space below the tree, makes a folder before any note
+  has its tag. Renaming a folder renames its tag, and the tags below it, in
+  every note. Deleting one turns them into `#deleted-tag`.
 - **Drag notes out** - Drop a note in another note to link to it, or anywhere
   else you'd drop one from the core file explorer.
 - **Rename in place** - Press F2 to rename a note right in the tree.
 - **Hover previews** - Hold Ctrl or Cmd and hover over a note.
-- **Copy tags** - Right-click a folder to copy the tags that lead to it, such as
-  `#source/book #status/active`.
+- **Copy tags** - Right-click a folder and choose **Copy path** > **Copy
+  tags** to copy the tags that lead to it, such as `#source/book #status/active`.
 
 ### 5.5 Finding your way
 
@@ -268,23 +287,36 @@ When the Tag Along pane has focus:
 | ← | Close a folder, or go to its parent |
 | Enter | Open the note, or open or close the folder |
 | Ctrl/Cmd+Enter | Open the note in a new tab |
-| F2 | Rename the note |
-| Delete or Backspace | Delete the note, or all selected notes |
+| F2 | Rename the note or the folder |
+| Delete or Backspace | Delete the note, or all selected notes. On a folder, delete its tag, or those of all selected folders |
+| Ctrl/Cmd+X | Cut the note, or all selected notes |
+| Ctrl/Cmd+C | Copy the note, or all selected notes |
+| Ctrl/Cmd+V | Paste into the folder, or the folder of the note: cut notes move there, copied ones get its tag. On a note at the top of the tree, cut notes leave their folder |
+| Ctrl/Cmd+Z | Undo the last change made in the tree or its settings |
+| Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y | Redo the last undone change |
 | Escape | Clear the selection |
 
 | Mouse | Action |
 | --- | --- |
 | Click | Open a note, or open or close a folder |
 | Ctrl/Cmd+click | Open the note in a new tab |
-| Alt+click | Add a note to the selection, or take it out |
-| Shift+click | Select every note between the last one and this one |
+| Alt+click | Add a note or folder to the selection, or take it out. A folder doesn't open |
+| Shift+click | Select every note, or every folder, between the last one and this one |
 | Right-click | The note or folder menu, or the menu for the selection |
 | Drag a folder | Put it in your own order, or drop it below all others to pin it |
-| Drag a note | Drop it in a note to link to it, like from the file explorer. Drags all selected notes when it's one of them |
+| Drag a note | Drop it on a tag folder to move it there, at the top of the tree to take it out of its folder, or in a note to link to it. Drags all selected notes when it's one of them |
+| Ctrl+drag a note (Option on macOS) | Drop it on a tag folder to add that folder's tag, keeping the ones it has |
 | Ctrl/Cmd+hover | Preview the note |
 
 Deleting works the way it does in the file explorer, so Obsidian asks you first
-if your settings say it should.
+if your settings say it should. Ctrl/Cmd+Z brings the note back.
+
+Undo takes back the last 10 changes you made in the tree or in Tag Along's
+settings: moving, copying, renaming and deleting notes and tags, and any
+setting, whether changed from the menus, the toolbar or the settings. Redo does
+an undone change again, until you make a new change. Both leave a note alone
+that changed in the meantime, and say so. Redoing a delete sends the note to
+the trash again without asking. The history is kept until Obsidian closes.
 
 <br/>
 
@@ -303,13 +335,17 @@ you already use. You can set your own in Settings → Hotkeys.
   pane.
 - `Tag Along: Toggle filter folders` - The same as the button at the top of the
   pane.
+- `Tag Along: Undo last change` - The same as Ctrl/Cmd+Z in the pane.
+- `Tag Along: Redo last undone change` - The same as Ctrl/Cmd+Shift+Z in the
+  pane.
 
 <br/>
 
 ## 9 Settings
 
-Most folder settings can also be changed by right-clicking a folder. The lists
-in the settings are where you undo them.
+Most folder settings can also be changed by right-clicking a folder. Undo a
+change made there with Ctrl/Cmd+Z in the pane, or remove it from its list in
+the settings.
 
 **Folders**
 
@@ -331,6 +367,7 @@ in the settings are where you undo them.
 | --- | --- | --- |
 | **Show note titles** | On | Show the `title` property or first heading instead of the file name. |
 | **Show note counts** | Off | Show how many notes each folder holds. |
+| **Format for written tags** | Frontmatter inline | Where and how tags added from the tree are written: **Frontmatter inline** (`tags: [a, b]`), **Frontmatter list** (`tags:` with one `- a` per line), **Body inline** (a line `#a #b` right after the frontmatter) or **Body list** (a bullet list `- #a` right after the frontmatter). |
 | **Open tags in Tag Along** | Off | Clicking a tag in a note opens its folder instead of searching for it. Ctrl/Cmd-click still searches. |
 
 **Which notes to show**
@@ -392,13 +429,51 @@ Only when you ask for it, and only these:
 - **Make a copy:** Creates a copy next to the note.
 - **Delete:** Deletes the note through Obsidian, which asks first if your
   settings say so.
-- **Move:** Through Obsidian's own move dialog, from the menu for selected
-  notes.
+- **Move file to...** (note menu, or the menu for selected notes): Moves the
+  notes into the tag folder you pick, like **Move into a folder** below.
+- **New note** (folder menu): Creates a note where Obsidian puts new notes,
+  with the folder's tag written as **Format for written tags** says.
+- **Other plugins' New... items** (folder menu): The plugin makes its file;
+  Tag Along then adds the folder's tag to the first file that is created and
+  then opened in the next minute, if it is a Markdown note. A note that is only
+  created, such as one that sync brings in, is left alone.
+- **Make a copy of a folder:** Adds the folder's tag with `-1` added, and the
+  tags below it, to every note in the vault that has it. The notes keep the old
+  tags.
+- **Move folder to...:** Changes the folder's tag, and every tag below it, in
+  every note that has it, so `work/projects` moved into `archive` becomes
+  `archive/projects`.
 - **Drag:** Dragging a note out of the tree hands it to Obsidian, the way the
   core file explorer does. Drop it in a note and Obsidian adds a link there.
+- **Move into a folder** (drag, or cut and paste): The tag that put the note in
+  the folder it came from is swapped for the new folder's tag, keeping any
+  levels below it, so `notes/a` becomes `development/a`. This happens in the
+  `tags` property and in the note's text. A parent tag that nothing else needs,
+  like `notes` next to `notes/a`, is swapped too, so the note leaves the old
+  folder. A tags property it changes is written the way **Format for written
+  tags** says; with a body format, it keeps the style it had.
+- **Move to the top of the tree** (drag, or cut and paste): Removes the tag
+  that put the note in the folder it came from, with the tags below it, from
+  the `tags` property and the note's text. In the text, the space beside it
+  goes too, and so does a line that held only tags it removes. A parent tag
+  that nothing else needs goes as well.
+- **Copy into a folder** (Ctrl or Option-drag, or copy and paste): Adds the
+  folder's tag where **Format for written tags** says, unless the note already
+  has it or a tag below it. With a body format it goes in the tag line or bullet
+  list right after the frontmatter, which Tag Along starts when there isn't one.
+  A tag deleted from that line or list leaves no empty line or bullet behind.
+- **Rename a folder:** Renames its tag, and every tag below it, in every note in
+  the vault that has it, also those Tag Along doesn't show. Folder settings for
+  those tags follow.
+- **Delete a folder:** Turns its tag, and every tag below it, into
+  `#deleted-tag` in every note in the vault, in the `tags` property and the
+  note's text. Deleting the `deleted-tag` folder removes that tag. The notes
+  themselves stay.
 
 Nothing else Tag Along does changes a note. Everything you do to folders, like
-hiding or pinning one, only changes Tag Along's own settings.
+hiding or pinning one, only changes Tag Along's own settings. So does **New
+folder**: Tag Along keeps the new folder in its settings, and only shows it in
+its own pane, until a note has its tag or you delete it.
 
 ### 11.3 What it stores
 
@@ -407,6 +482,9 @@ hiding or pinning one, only changes Tag Along's own settings.
   workspace layout.
 - **Clipboard:** When you choose **Copy tags**, it puts the tags on your
   clipboard. Nothing else is ever put there.
+- **Undo history:** In memory only: the text of each note before and after Tag
+  Along changed it, and a copy of each note deleted from the tree, so Undo can
+  bring it back. It is gone when Obsidian closes.
 
 ### 11.4 How releases are built
 

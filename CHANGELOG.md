@@ -3,6 +3,68 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
+## Unreleased
+
+- Drag a note to another tag folder to move it there: the tag of the folder it
+  came from is swapped for the new one, in the `tags` property and in the text.
+  Hold Ctrl (Option on macOS) to copy it instead, which adds the new tag and
+  keeps the old one.
+- Cut, copy and paste notes between tag folders with Ctrl/Cmd+X, C and V.
+  Cut and paste moves, like dragging.
+- The right-click menus of a note, a folder and the empty space below the
+  tree have the items of the core file explorer's, acting on tags:
+  - **New note** makes a note with the folder's tag, where Obsidian puts new
+    notes. **New canvas**, **New base** and the New... items of other
+    plugins, like Excalidraw's **Create new drawing** or Templater's **Create
+    new note from template**, are there too: what they make gets the folder's
+    tag, if it can hold tags.
+  - **Make a copy** of a folder gives its notes the folder's tag with `-1`
+    added, and the tags below it.
+  - **Move folder to...** moves the folder into another tag folder: its tag,
+    and the tags below it, change in every note.
+  - **Move file to...** on a note moves it to another tag folder, like
+    dragging it there.
+  - **Bookmark** saves the folder in core Bookmarks as a link that opens it in
+    Tag Along.
+  - **Search in folder** searches the notes with the folder's tag.
+  - **New folder with N items** makes a folder and moves the selected notes
+    into it.
+  - Other plugins' items in the menu of a real folder that do something to the
+    folder itself aren't shown, as a tag folder isn't one.
+- Cut, Copy and the paste items are gone from the menus, as the file explorer
+  has none. **Copy tags** moved into **Copy path**, and **Rename folder...** is
+  now **Rename...**.
+- Drag, cut, copy and paste take all selected notes, even ones selected in
+  different folders.
+- Drag a note to the top of the tree, or cut it and paste it there, to take it
+  out of its folder: the folder's tag is removed.
+- Rename a tag folder (F2, or its menu) to rename its tag, and every tag below
+  it, in every note in the vault. Renaming onto a tag that already exists asks
+  before it merges them.
+- Delete a tag folder (Delete, or **Delete #tag** in its menu) to turn its
+  tag, and every tag below it, into `#deleted-tag` in every note in the vault.
+  Deleting the `deleted-tag` folder removes that tag. The notes stay.
+- **New folder**, in the menu of a folder or of the empty space below the
+  tree, makes a folder and starts naming it. No note changes: the folder is
+  kept in Tag Along's settings, so it shows before any note has its tag. Once
+  a note has the tag, it is an ordinary folder and goes away with its last
+  note.
+- Alt-click and Shift-click select folders, to delete several at once.
+  Alt-clicking a folder no longer opens it.
+- Folder settings, like icons, order and hidden folders, follow a renamed tag,
+  and are dropped for a deleted one.
+- Undo with Ctrl/Cmd+Z in the pane, or the **Undo last change** command, and
+  redo with Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y, or **Redo last undone change**.
+  Undo takes back the last 10 changes: moving, copying, renaming and deleting
+  notes and tags, and settings changed from the menus, the toolbar or the
+  settings. A note that changed since is left alone. The history lasts until
+  Obsidian closes.
+- **Format for written tags** chooses where tags added from the tree go: the
+  `tags` property as `tags: [a, b]` (the default) or as a list, or a line of
+  tags or a bullet list of tags at the top of the note.
+- A cut note that shows in several folders only looks cut in the folder you
+  cut it from.
+
 ## 2.6.1
 
 - Tag Along now needs Obsidian 1.13.1. Some settings show a summary beside

@@ -30,7 +30,7 @@ export function showSortMenu(evt: MouseEvent, plugin: PluginHost): void {
 				.setSection('notes')
 				.setTitle(title)
 				.setChecked(sort === noteSort)
-				.onClick(() => void plugin.updateSettings({ noteSort: sort })),
+				.onClick(() => void plugin.updateSettings({ noteSort: sort }, `Sorted notes by ${title.toLowerCase()}`)),
 		);
 	}
 	menu.addItem((item) => item.setSection('folders').setTitle('Folders').setIsLabel(true));
@@ -40,7 +40,7 @@ export function showSortMenu(evt: MouseEvent, plugin: PluginHost): void {
 				.setSection('folders')
 				.setTitle(title)
 				.setChecked(sort === folderSort)
-				.onClick(() => void plugin.updateSettings({ folderSort: sort })),
+				.onClick(() => void plugin.updateSettings({ folderSort: sort }, `Sorted folders: ${title.toLowerCase()}`)),
 		);
 	}
 	menu.showAtMouseEvent(evt);

@@ -1,5 +1,7 @@
 import { FOLDER_SORTS, type FolderSort, NOTE_SORTS, type NoteSort } from './core/sort';
-import { namespaceOf, normalizeTag } from './core/tags';
+import { swapPrefix } from './core/retag';
+import { TAG_FORMATS, type TagFormat } from './core/tag-format';
+import { isTagOrChild, namespaceOf, normalizeTag } from './core/tags';
 
 /** Bump when stored settings change shape, and add a step to `upgrades`. */
 export const SETTINGS_VERSION = 4;
@@ -14,6 +16,8 @@ export interface TagAlongSettings {
 	filterFolders: boolean;
 	showUntagged: boolean;
 	openTagsInExplorer: boolean;
+	/** Where and how tags added from the tree are written in notes. */
+	tagFormat: TagFormat;
 	hiddenFolders: string[];
 	/** Top-level tags shown only as filter folders, not as folders of their own. */
 	filterOnlyFolders: string[];
@@ -29,6 +33,8 @@ export interface TagAlongSettings {
 	folderOrderEnd: string[];
 	/** Icon ids by tag, as written in notes. */
 	folderIcons: Record<string, string>;
+	/** Folders made in Tag Along, shown even while no note has their tag. Kept until deleted. */
+	emptyFolders: string[];
 	includedFolders: string[];
 	excludedFolders: string[];
 	excludedTags: string[];
@@ -44,6 +50,7 @@ export const DEFAULT_SETTINGS: TagAlongSettings = {
 	filterFolders: true,
 	showUntagged: false,
 	openTagsInExplorer: false,
+	tagFormat: 'frontmatter-inline',
 	hiddenFolders: [],
 	filterOnlyFolders: [],
 	topLevelFolders: [],
@@ -52,6 +59,7 @@ export const DEFAULT_SETTINGS: TagAlongSettings = {
 	folderOrder: [],
 	folderOrderEnd: [],
 	folderIcons: {},
+	emptyFolders: [],
 	includedFolders: [],
 	excludedFolders: [],
 	excludedTags: [],
@@ -68,6 +76,99 @@ export type SettingsChange = SettingsPatch | ((current: TagAlongSettings) => Set
 export function applySettingsChange(current: TagAlongSettings, change: SettingsChange): TagAlongSettings {
 	const patch = typeof change === 'function' ? change(current) : change;
 	return migrateSettings({ ...current, ...patch });
+}
+
+/**
+ * The folder settings after the tag `from` was renamed to `to` in the notes: every setting that
+ * points at it, or at a tag below it, follows. Settings are stored as tags as written in notes.
+ */
+export function renameTagSettings(current: TagAlongSettings, from: string, to: string): SettingsPatch {
+	const rename = (tag: string) => swapPrefix(tag, from, to) ?? tag;
+	return { ...mapFolderSettings(current, rename), excludedTags: current.excludedTags.map(rename) };
+}
+
+/**
+ * The folder settings after the tags `tags` were deleted from the notes: settings for them, and for the
+ * tags below them, are dropped. Excluded tags stay, as they say which notes to leave out, not a folder.
+ */
+export function deleteTagSettings(current: TagAlongSettings, tags: string[]): SettingsPatch {
+	const deleted = tags.map(normalizeTag);
+	return mapFolderSettings(current, (t) =>
+		deleted.some((tag) => isTagOrChild(normalizeTag(t), tag)) ? undefined : t,
+	);
+}
+
+/**
+ * Lets go of empty folders that a note now has the tag of, or a tag below: from then on they are
+ * ordinary folders, which go away with their last note. `noteTags` are the tags of the notes, in any
+ * case, with or without `#`. Empty when nothing changes.
+ */
+export function dropUsedEmptyFolders(current: TagAlongSettings, noteTags: Iterable<string>): SettingsPatch {
+	if (current.emptyFolders.length === 0) return {};
+	const used = [...noteTags].map(normalizeTag);
+	const kept = current.emptyFolders.filter((folder) => {
+		const tag = normalizeTag(folder);
+		return !used.some((noteTag) => isTagOrChild(noteTag, tag));
+	});
+	return kept.length === current.emptyFolders.length ? {} : { emptyFolders: kept };
+}
+
+/** Every setting that points at a folder, with each tag mapped; undefined drops the entry. */
+function mapFolderSettings(current: TagAlongSettings, map: (tag: string) => string | undefined): SettingsPatch {
+	const list = (tags: string[]) => tags.map(map).filter((tag): tag is string => tag !== undefined);
+	const icons: Record<string, string> = {};
+	for (const [tag, icon] of Object.entries(current.folderIcons)) {
+		const mapped = map(tag);
+		if (mapped !== undefined) icons[mapped] = icon;
+	}
+	return {
+		hiddenFolders: list(current.hiddenFolders),
+		filterOnlyFolders: list(current.filterOnlyFolders),
+		topLevelFolders: list(current.topLevelFolders),
+		exclusiveFolders: list(current.exclusiveFolders),
+		flatFolders: list(current.flatFolders),
+		folderOrder: list(current.folderOrder),
+		folderOrderEnd: list(current.folderOrderEnd),
+		folderIcons: icons,
+		emptyFolders: list(current.emptyFolders),
+	};
+}
+
+/** The settings a change touched, with their values before and after it. */
+export interface SettingsUndo {
+	before: SettingsPatch;
+	after: SettingsPatch;
+}
+
+/** What undoing the change from `before` to `after` needs, or undefined when nothing changed. */
+export function settingsUndo(before: TagAlongSettings, after: TagAlongSettings): SettingsUndo | undefined {
+	const undo: SettingsUndo = { before: {}, after: {} };
+	for (const key of Object.keys(after) as (keyof TagAlongSettings)[]) {
+		if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+		undo.before[key] = before[key];
+		undo.after[key] = after[key];
+	}
+	return Object.keys(undo.after).length === 0 ? undefined : undo;
+}
+
+/**
+ * The patch that undoes a change: the old value of each setting it touched. A setting that changed
+ * again since keeps its newer value.
+ */
+export function revertSettings(current: TagAlongSettings, undo: SettingsUndo): SettingsPatch {
+	const patch: SettingsPatch = {};
+	for (const key of Object.keys(undo.after) as (keyof TagAlongSettings)[]) {
+		if (JSON.stringify(current[key]) === JSON.stringify(undo.after[key])) patch[key] = undo.before[key];
+	}
+	return patch;
+}
+
+/**
+ * The patch that redoes an undone change: the new value of each setting it touched. A setting that
+ * changed again since the undo keeps its newer value.
+ */
+export function reapplySettings(current: TagAlongSettings, undo: SettingsUndo): SettingsPatch {
+	return revertSettings(current, { before: undo.after, after: undo.before });
 }
 
 /** Each step turns stored data of version `n` into data of version `n + 1`. 1.x data has no version. */
@@ -99,6 +200,7 @@ export function migrateSettings(data: unknown): TagAlongSettings {
 		filterFolders: bool(source.filterFolders, d.filterFolders),
 		showUntagged: bool(source.showUntagged, d.showUntagged),
 		openTagsInExplorer: bool(source.openTagsInExplorer, d.openTagsInExplorer),
+		tagFormat: oneOf(TAG_FORMATS, source.tagFormat, d.tagFormat),
 		hiddenFolders: tags(source.hiddenFolders),
 		filterOnlyFolders: topLevelTags(source.filterOnlyFolders),
 		topLevelFolders: subTags(source.topLevelFolders),
@@ -108,6 +210,7 @@ export function migrateSettings(data: unknown): TagAlongSettings {
 		// A folder is kept first or kept last, never both.
 		folderOrderEnd: tags(source.folderOrderEnd).filter((tag) => !folderOrder.includes(tag)),
 		folderIcons: icons(source.folderIcons),
+		emptyFolders: spelledTags(source.emptyFolders),
 		includedFolders: folders(source.includedFolders),
 		excludedFolders: folders(source.excludedFolders),
 		excludedTags: tags(source.excludedTags),
@@ -214,6 +317,19 @@ function strings(value: unknown): string[] {
 
 function tags(value: unknown): string[] {
 	return unique(strings(value).map(normalizeTag));
+}
+
+/** Tags as they are spelled, without `#` or slashes at the ends; the first spelling of each tag wins. */
+function spelledTags(value: unknown): string[] {
+	const seen = new Set<string>();
+	return strings(value)
+		.map((tag) => tag.trim().replace(/^#/, '').replace(/^\/+|\/+$/g, ''))
+		.filter((tag) => {
+			const key = normalizeTag(tag);
+			if (tag === '' || seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		});
 }
 
 /** Only sub-tags can be moved to the top level; a top-level tag is already there. */

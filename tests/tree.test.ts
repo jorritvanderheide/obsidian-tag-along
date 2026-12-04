@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteEntry } from '../src/core/tags';
-import { type Children, type FolderNode, isInsideFolder, TagTree, type TreeOptions } from '../src/core/tree';
+import { type Children, type FolderNode, isInsideFilter, isInsideFolder, TagTree, type TreeOptions } from '../src/core/tree';
 
 const defaults: TreeOptions = {
 	compactFolders: false,
@@ -391,6 +391,69 @@ describe('TagTree', () => {
 			const t = tree([note('A', 'foo/bar'), note('B', 'bar')], { topLevelFolders: ['foo/bar'] });
 			const bar = t.root().folders[0];
 			expect(bar && t.sourceTags(bar)).toEqual(['bar']);
+		});
+	});
+
+	describe('folder tags', () => {
+		it('gives the deepest tag of a folder, spelled as in notes', () => {
+			const t = tree([note('A', 'Domain/Project/Website')], { compactFolders: true });
+			expect(t.folderTag(t.root().folders[0]!)).toBe('Domain/Project/Website');
+		});
+
+		it('gives the tag a moved folder came from', () => {
+			const t = tree([note('A', 'foo/bar/x')], { topLevelFolders: ['foo/bar'] });
+			const bar = t.root().folders[0]!;
+			expect(t.folderTag(bar)).toBe('foo/bar');
+			expect(t.folderTag(t.children(bar).folders[0]!)).toBe('foo/bar/x');
+		});
+
+		it('gives undefined for a folder that merges several tags', () => {
+			const t = tree([note('A', 'foo/bar'), note('B', 'bar')], { topLevelFolders: ['foo/bar'] });
+			expect(t.folderTag(t.root().folders[0]!)).toBeUndefined();
+		});
+	});
+
+	describe('empty folders', () => {
+		it('shows a folder made in Tag Along before any note has its tag, spelled as made', () => {
+			const t = tree([note('A', 'notes')], { emptyFolders: ['Ideas'] });
+			expect(outline(t, t.root())).toEqual(['Ideas/', 'notes/', '  A']);
+			const ideas = t.root().folders[0]!;
+			expect(ideas.notes).toEqual([]);
+			expect(t.folderTag(ideas)).toBe('Ideas');
+		});
+
+		it('shows an empty folder inside a folder with notes', () => {
+			const t = tree([note('A', 'notes'), note('B', 'notes/old')], { emptyFolders: ['notes/new'] });
+			expect(outline(t, t.root())).toEqual(['notes/', '  new/', '  old/', '    B', '  A']);
+		});
+
+		it('makes the parents of an empty folder too', () => {
+			const t = tree([], { emptyFolders: ['a/b'] });
+			expect(outline(t, t.root())).toEqual(['a/', '  b/']);
+		});
+
+		it('merges with a folder that has notes, and finds it', () => {
+			const t = tree([note('A', 'notes')], { emptyFolders: ['notes'] });
+			expect(outline(t, t.root())).toEqual(['notes/', '  A']);
+			expect(t.pathToTag('notes')?.map((f) => f.label)).toEqual(['notes']);
+		});
+
+		it('leaves out a hidden empty folder', () => {
+			const t = tree([], { emptyFolders: ['notes/x'], hiddenFolders: ['notes'] });
+			expect(t.root().folders).toEqual([]);
+		});
+	});
+
+	describe('folders inside filter folders', () => {
+		it('tells folders inside a filter folder from the others', () => {
+			const t = tree(readme, { filterFolders: true });
+			const status = t.root().folders.find((f) => f.label === 'status')!;
+			const active = t.children(status).folders.find((f) => f.label === 'active')!;
+			const filter = t.children(active).filters.find((f) => f.label === 'domain')!;
+			const inFilter = t.children(filter).folders[0]!;
+			expect(isInsideFilter(active)).toBe(false);
+			expect(isInsideFilter(filter)).toBe(true);
+			expect(isInsideFilter(inFilter)).toBe(true);
 		});
 	});
 

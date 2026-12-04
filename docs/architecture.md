@@ -26,6 +26,11 @@ flowchart LR
 | `src/ui/` | The pane, its rows, menus, drag and drop, renaming and the settings tab. |
 | `src/tag-clicks.ts` | Opens a tag's folder when you click a tag in a note, if that setting is on. |
 | `src/rename.ts` | Renames a note from the tree, title and file. |
+| `src/tag-edits.ts` | Moves, copies, renames and deletes tags in notes, in the `tags` property and in the text. |
+| `src/undo.ts` | What one undo step holds, deleting notes so they can come back, and taking a step back. |
+| `src/new-file-tag.ts` | Gives a tag folder's tag to the file another plugin's New... item makes from its menu. |
+| `src/ui/menu-bridge.ts` | The only code that reads Obsidian's menu internals: copies other plugins' New... items into the folder menus, and points Obsidian's Move file to... at tag folders. |
+| `src/ui/core-plugins.ts` | The only code that reaches core Search and Bookmarks, for Search in folder and Bookmark. |
 
 ## Core
 
@@ -36,8 +41,12 @@ flowchart LR
 | `tree.ts` | The folders: grouping, compacting, filter folders, flat folders, ordering. See [Tree model](tree-model.md). |
 | `sort.ts` | The note and folder sort orders. |
 | `reorder.ts` | Where a folder lands when you drag it. |
+| `retag.ts` | How a note's tags change when it is moved or copied into a folder, or a folder is renamed or deleted. |
+| `tag-format.ts` | Where a tag change is written in a note's text: the `tags` property, a tag line or a bullet list of tags. |
+| `history.ts` | The undo and redo history, and when a note's old or new text can be put back. |
 | `keyboard.ts` | Where the arrow keys move the focus. |
 | `select.ts` | Which notes a Shift-click selects. |
+| `folder-actions.ts` | Which menu items of other plugins make something in a folder, the tags a folder can move to, and tag folder links. |
 | `paths.ts` | Keeping folder settings correct when a vault folder is renamed or differs in case. |
 | `cache.ts` | `LastResult`, which reuses a computation while its inputs stay the same. |
 
@@ -89,4 +98,7 @@ the index, because display names live there.
 - **Open folders:** per pane, in the view state (`getState` and `setState`),
   saved with Obsidian's workspace layout. A folder is remembered by its key,
   the chain of tags that leads to it.
+- **Undo history:** in memory, in the plugin, shared by all panes and gone
+  when Obsidian closes. Each step holds the text of the notes it changed,
+  before and after, and copies of the notes it deleted.
 - Nothing else. The tree is never written anywhere.

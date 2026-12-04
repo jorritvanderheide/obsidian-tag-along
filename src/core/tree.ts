@@ -19,6 +19,8 @@ export interface TreeOptions extends TagMapOptions {
 	folderOrderEnd: string[];
 	noteSort: NoteSort;
 	folderSort: FolderSort;
+	/** Folders made in Tag Along, shown even while no note has their tag, as written. */
+	emptyFolders?: string[];
 }
 
 export interface FolderNode {
@@ -66,6 +68,14 @@ export function isInsideFolder(key: string, ancestorKey: string): boolean {
 	return key.startsWith(ancestorKey + KEY_SEPARATOR);
 }
 
+/** True for a filter folder and every folder inside one. */
+export function isInsideFilter(node: FolderNode): boolean {
+	for (let current: FolderNode | undefined = node; current; current = current.parent) {
+		if (current.kind === 'filter') return true;
+	}
+	return false;
+}
+
 
 /**
  * Builds the tag tree lazily: a folder's children are computed the first time they are requested.
@@ -98,6 +108,8 @@ export class TagTree {
 	private readonly subfolders = new Map<string, Set<string>>();
 	/** Notes for which this is the deepest tag in its branch; they are listed directly in the folder. */
 	private readonly notesDirectlyIn = new Map<string, NoteEntry[]>();
+	/** How the levels of empty folders are spelled, by shown tag, for folders no note spells. */
+	private readonly emptySpelling = new Map<string, string>();
 
 	constructor(
 		private readonly notes: NoteEntry[],
@@ -113,6 +125,7 @@ export class TagTree {
 		this.flat = new Set(this.tags.shownTags(options.flatFolders));
 		this.filterOnly = new Set(options.filterOnlyFolders);
 		for (const note of notes) this.addToIndex(note, this.tags.lowerTagsOf(note));
+		for (const tag of options.emptyFolders ?? []) this.addEmptyFolder(tag);
 	}
 
 	/**
@@ -131,6 +144,16 @@ export class TagTree {
 	levelTag(node: FolderNode): string {
 		const tag = node.chain[0] ?? '';
 		return this.tags.originalTag(tag) ?? tag;
+	}
+
+	/**
+	 * The tag of a folder's deepest level, as written in notes: what moving a note into it adds, and
+	 * what renaming it changes. Undefined when the folder merges a moved tag with a plain one.
+	 */
+	folderTag(node: FolderNode): string | undefined {
+		const tag = node.chain[node.chain.length - 1];
+		if (tag === undefined || this.tags.originalTag(tag) === null) return undefined;
+		return this.writtenTag(tag, node.notes);
 	}
 
 	/**
@@ -192,7 +215,9 @@ export class TagTree {
 				return written.slice(0, original.length);
 			}
 		}
-		return original;
+		// An empty folder has no note to spell it; one that wasn't moved keeps the spelling it was made with.
+		const spelled = original === tag ? this.emptySpelling.get(tag) : undefined;
+		return spelled?.length === original.length ? spelled : original;
 	}
 
 	root(): Children {
@@ -303,6 +328,30 @@ export class TagTree {
 		}
 	}
 
+	/**
+	 * Adds a folder that no note has the tag of yet, with any parents it needs, to the index. The
+	 * folder is where the tag would be shown: nowhere when it is hidden.
+	 */
+	private addEmptyFolder(written: string): void {
+		const shown = this.tags.shownTag(written);
+		if (shown === undefined) return;
+		const levels = shown.split('/');
+		// A moved tag loses its leading levels; line the written ones up from the end.
+		const spelled = written.replace(/^#/, '').split('/').slice(-levels.length);
+		let parent = '';
+		for (let i = 0; i < levels.length; i++) {
+			const level = levels.slice(0, i + 1).join('/');
+			if (!this.emptySpelling.has(level)) this.emptySpelling.set(level, spelled.slice(0, i + 1).join('/'));
+			if (!this.notesUnder.has(level)) this.notesUnder.set(level, []);
+			if (parent !== '') {
+				const children = this.subfolders.get(parent);
+				if (children) children.add(level);
+				else this.subfolders.set(parent, new Set([level]));
+			}
+			parent = level;
+		}
+	}
+
 	/** Splits the notes of `tag` into sub-folders and notes shown directly. */
 	private group(tag: string, notes: NoteEntry[]): Groups {
 		// Outside filter folders a folder holds exactly the notes under its tag, so the index answers it.
@@ -389,7 +438,8 @@ export class TagTree {
 			// Lower-casing can change the length of some characters; then fall back to the lower-case name.
 			if (written && written.length === lower[index]?.length) return written.slice(start, tag.length);
 		}
-		return tag.slice(start);
+		const spelled = this.emptySpelling.get(tag);
+		return spelled?.length === tag.length ? spelled.slice(start) : tag.slice(start);
 	}
 
 	/**

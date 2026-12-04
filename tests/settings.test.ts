@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { applySettingsChange, DEFAULT_SETTINGS, migrateSettings, SETTINGS_VERSION } from '../src/settings';
+import {
+	applySettingsChange,
+	DEFAULT_SETTINGS,
+	deleteTagSettings,
+	dropUsedEmptyFolders,
+	migrateSettings,
+	reapplySettings,
+	renameTagSettings,
+	revertSettings,
+	SETTINGS_VERSION,
+	settingsUndo,
+} from '../src/settings';
 
 describe('migrateSettings', () => {
 	it('returns defaults when nothing is stored', () => {
@@ -188,6 +199,8 @@ describe('settings saved by released versions', () => {
 			noteSort: 'modified-desc',
 			folderSort: 'name-asc',
 			openTagsInExplorer: true,
+			tagFormat: 'frontmatter-inline',
+			emptyFolders: [],
 			excludedTags: ['draft', 'private'],
 			exclusiveFolders: ['status/archived'],
 			hiddenFolders: ['source', 'domain/old'],
@@ -204,11 +217,17 @@ describe('settings saved by released versions', () => {
 	});
 
 	it('keeps 2.0.0 settings, with the settings added since empty', () => {
-		expect(migrateSettings(v2_0_0)).toEqual({ ...v2_0_0, filterOnlyFolders: [], exclusiveFolders: [] });
+		expect(migrateSettings(v2_0_0)).toEqual({
+			...v2_0_0,
+			filterOnlyFolders: [],
+			exclusiveFolders: [],
+			tagFormat: 'frontmatter-inline',
+			emptyFolders: [],
+		});
 	});
 
-	it('keeps 2.5.1 settings as they are', () => {
-		expect(migrateSettings(v2_5_1)).toEqual(v2_5_1);
+	it('keeps 2.5.1 settings, with the settings added since at their defaults', () => {
+		expect(migrateSettings(v2_5_1)).toEqual({ ...v2_5_1, tagFormat: 'frontmatter-inline', emptyFolders: [] });
 	});
 });
 
@@ -222,5 +241,133 @@ describe('applySettingsChange', () => {
 		const current = { ...DEFAULT_SETTINGS, folderIcons: { foo: 'star' } };
 		const next = applySettingsChange(current, (s) => ({ folderIcons: { ...s.folderIcons, bar: 'book' } }));
 		expect(next.folderIcons).toEqual({ foo: 'star', bar: 'book' });
+	});
+});
+
+describe('emptyFolders', () => {
+	it('starts empty and keeps valid tags', () => {
+		expect(DEFAULT_SETTINGS.emptyFolders).toEqual([]);
+		expect(migrateSettings({ version: SETTINGS_VERSION, emptyFolders: ['#Ideas', 3, ''] }).emptyFolders).toEqual(['Ideas']);
+	});
+
+	it('follows a renamed tag and goes with a deleted one', () => {
+		const current = { ...DEFAULT_SETTINGS, emptyFolders: ['notes/new', 'other'] };
+		expect(applySettingsChange(current, renameTagSettings(current, 'notes', 'dev')).emptyFolders).toEqual(['dev/new', 'other']);
+		expect(applySettingsChange(current, deleteTagSettings(current, ['notes'])).emptyFolders).toEqual(['other']);
+	});
+
+	it('lets go of a folder once a note has its tag, or a tag below it, ignoring case', () => {
+		const current = { ...DEFAULT_SETTINGS, emptyFolders: ['Ideas', 'a', 'a/b', 'notes/new', 'other'] };
+		expect(dropUsedEmptyFolders(current, ['#ideas', 'A/B/c', 'notes'])).toEqual({ emptyFolders: ['notes/new', 'other'] });
+	});
+
+	it('changes nothing while no note has the tag', () => {
+		const current = { ...DEFAULT_SETTINGS, emptyFolders: ['notes/new'] };
+		expect(dropUsedEmptyFolders(current, ['notes', 'notes/newer'])).toEqual({});
+	});
+});
+
+describe('renameTagSettings', () => {
+	it('renames a tag and the tags below it in every folder setting', () => {
+		const current = {
+			...DEFAULT_SETTINGS,
+			hiddenFolders: ['notes/secret'],
+			filterOnlyFolders: ['notes'],
+			topLevelFolders: ['notes/sub'],
+			exclusiveFolders: ['notes'],
+			flatFolders: ['notes'],
+			folderOrder: ['notes', 'other'],
+			folderOrderEnd: ['notes/sub'],
+			folderIcons: { notes: 'star', 'notes/sub': 'book', other: 'pin' },
+			excludedTags: ['notes/private'],
+		};
+		const next = applySettingsChange(current, renameTagSettings(current, 'notes', 'Development'));
+		expect(next).toEqual({
+			...current,
+			hiddenFolders: ['development/secret'],
+			filterOnlyFolders: ['development'],
+			topLevelFolders: ['development/sub'],
+			exclusiveFolders: ['development'],
+			flatFolders: ['development'],
+			folderOrder: ['development', 'other'],
+			folderOrderEnd: ['development/sub'],
+			folderIcons: { development: 'star', 'development/sub': 'book', other: 'pin' },
+			excludedTags: ['development/private'],
+		});
+	});
+
+	it('leaves settings for other tags alone', () => {
+		const current = { ...DEFAULT_SETTINGS, flatFolders: ['notebook'] };
+		expect(applySettingsChange(current, renameTagSettings(current, 'notes', 'dev'))).toEqual(current);
+	});
+});
+
+describe('deleteTagSettings', () => {
+	it('drops settings for the tag and the tags below it', () => {
+		const current = {
+			...DEFAULT_SETTINGS,
+			hiddenFolders: ['notes/secret', 'other'],
+			topLevelFolders: ['notes/sub'],
+			flatFolders: ['notes', 'notebook'],
+			folderOrder: ['notes', 'other'],
+			folderIcons: { notes: 'star', other: 'pin' },
+		};
+		expect(applySettingsChange(current, deleteTagSettings(current, ['Notes']))).toEqual({
+			...current,
+			hiddenFolders: ['other'],
+			topLevelFolders: [],
+			flatFolders: ['notebook'],
+			folderOrder: ['other'],
+			folderIcons: { other: 'pin' },
+		});
+	});
+
+	it('drops settings for several tags at once', () => {
+		const current = { ...DEFAULT_SETTINGS, hiddenFolders: ['a', 'b/x', 'c'] };
+		expect(applySettingsChange(current, deleteTagSettings(current, ['a', 'b'])).hiddenFolders).toEqual(['c']);
+	});
+});
+
+describe('tagFormat', () => {
+	it('writes tags as an inline frontmatter list unless told otherwise', () => {
+		expect(DEFAULT_SETTINGS.tagFormat).toBe('frontmatter-inline');
+		expect(migrateSettings({ version: SETTINGS_VERSION }).tagFormat).toBe('frontmatter-inline');
+	});
+
+	it('keeps a known format and drops an unknown one', () => {
+		expect(migrateSettings({ version: SETTINGS_VERSION, tagFormat: 'body-list' }).tagFormat).toBe('body-list');
+		expect(migrateSettings({ version: SETTINGS_VERSION, tagFormat: 'sideways' }).tagFormat).toBe('frontmatter-inline');
+	});
+});
+
+describe('settingsUndo and revertSettings', () => {
+	it('records only the settings that changed', () => {
+		const after = { ...DEFAULT_SETTINGS, hiddenFolders: ['foo'] };
+		expect(settingsUndo(DEFAULT_SETTINGS, after)).toEqual({ before: { hiddenFolders: [] }, after: { hiddenFolders: ['foo'] } });
+		expect(settingsUndo(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS })).toBeUndefined();
+	});
+
+	it('puts back the old values of settings that still hold the new ones', () => {
+		const after = { ...DEFAULT_SETTINGS, hiddenFolders: ['foo'], compactFolders: false };
+		const undo = settingsUndo(DEFAULT_SETTINGS, after);
+		expect(undo).toBeDefined();
+		if (!undo) return;
+		expect(revertSettings(after, undo)).toEqual({ hiddenFolders: [], compactFolders: true });
+	});
+
+	it('leaves a setting alone that changed again since, so the newer change stays', () => {
+		const after = { ...DEFAULT_SETTINGS, hiddenFolders: ['foo'], compactFolders: false };
+		const undo = settingsUndo(DEFAULT_SETTINGS, after);
+		if (!undo) throw new Error('expected a change');
+		const later = { ...after, hiddenFolders: ['foo', 'bar'] };
+		expect(revertSettings(later, undo)).toEqual({ compactFolders: true });
+	});
+
+	it('puts the new values back to redo, leaving settings that changed since the undo', () => {
+		const after = { ...DEFAULT_SETTINGS, hiddenFolders: ['foo'], compactFolders: false };
+		const undo = settingsUndo(DEFAULT_SETTINGS, after);
+		if (!undo) throw new Error('expected a change');
+		expect(reapplySettings(DEFAULT_SETTINGS, undo)).toEqual({ hiddenFolders: ['foo'], compactFolders: false });
+		expect(reapplySettings({ ...DEFAULT_SETTINGS, compactFolders: false }, undo)).toEqual({ hiddenFolders: ['foo'] });
 	});
 });
