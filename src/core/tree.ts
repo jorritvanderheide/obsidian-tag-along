@@ -148,6 +148,20 @@ export class TagTree {
 		return [...byNamespace.values()].reverse();
 	}
 
+	/**
+	 * The entries of folder order or pinning that put this folder where it is, as stored. They go by
+	 * the tag at the folder's own level, and can differ from `levelTag`, e.g. `foo/bar` for a moved
+	 * tag that merged with a plain `bar` later.
+	 */
+	levelEntries(node: FolderNode, entries: readonly string[]): string[] {
+		return this.tags.entriesFor(entries, node.chain.slice(0, 1));
+	}
+
+	/** The entries of flat folders that make this folder flat, as stored. Compacting stops at a flat folder, so that is its deepest tag. */
+	flatEntries(node: FolderNode, entries: readonly string[]): string[] {
+		return this.tags.entriesFor(entries, node.chain.slice(-1));
+	}
+
 	/** True when a folder can be flattened, or shown with sub-folders again: one without sub-folders has nothing to flatten. */
 	canToggleFlat(node: FolderNode): boolean {
 		return node.isFlat || this.children(node).folders.length > 0;

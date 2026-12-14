@@ -54,7 +54,7 @@ function addFlatItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 			.setIcon(node.isFlat ? 'folder-tree' : 'list')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
-					flatFolders: toggled(s.flatFolders, node.isFlat ? [target] : [], target),
+					flatFolders: toggled(s.flatFolders, node.isFlat ? tree.flatEntries(node, s.flatFolders) : [], target),
 				}));
 			}),
 	);
@@ -95,8 +95,8 @@ function addPinItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderN
 			.setIcon(node.isPinned ? 'pin-off' : 'pin')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
-					folderOrder: s.folderOrder.filter((ordered) => ordered !== tag),
-					folderOrderEnd: toggled(s.folderOrderEnd, node.isPinned ? [tag] : [], tag),
+					folderOrder: without(s.folderOrder, tree.levelEntries(node, s.folderOrder)),
+					folderOrderEnd: toggled(s.folderOrderEnd, node.isPinned ? tree.levelEntries(node, s.folderOrderEnd) : [], tag),
 				}));
 			}),
 	);
@@ -104,8 +104,7 @@ function addPinItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderN
 
 /** Lets a folder that was dragged into place follow the sort order again. */
 function addSortOrderItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
-	// Folder order goes by the tag at the folder's own level.
-	const placed = tree.tags.entriesFor(plugin.settings.folderOrder, node.chain.slice(0, 1));
+	const placed = tree.levelEntries(node, plugin.settings.folderOrder);
 	if (placed.length === 0) return;
 	menu.addItem((item) =>
 		item
@@ -113,7 +112,7 @@ function addSortOrderItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: F
 			.setIcon('arrow-up-down')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
-					folderOrder: s.folderOrder.filter((tag) => !placed.includes(tag)),
+					folderOrder: without(s.folderOrder, placed),
 				}));
 			}),
 	);
@@ -200,5 +199,9 @@ function addHideItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 
 /** What a menu item that turns a setting on or off stores: `list` without `present`, or, when none is there, with `value` added. */
 function toggled(list: readonly string[], present: readonly string[], value: string): string[] {
-	return present.length > 0 ? list.filter((entry) => !present.includes(entry)) : [...list, value];
+	return present.length > 0 ? without(list, present) : [...list, value];
+}
+
+function without(list: readonly string[], entries: readonly string[]): string[] {
+	return list.filter((entry) => !entries.includes(entry));
 }

@@ -255,6 +255,32 @@ describe('TagTree', () => {
 	});
 
 	describe('folder order', () => {
+		it('finds the stored entries of a folder a moved tag merged into, to unpin or unflatten it', () => {
+			// Pinned and flattened while only foo/bar existed; then a note tagged "bar" merged the two.
+			const t = tree([note('A', 'foo/bar/x'), note('B', 'bar/y')], {
+				topLevelFolders: ['foo/bar'],
+				folderOrder: ['foo/bar'],
+				folderOrderEnd: ['foo/bar'],
+				flatFolders: ['foo/bar'],
+			});
+			const bar = t.root().folders[0]!;
+			expect([bar.label, bar.isPinned, bar.isFlat]).toEqual(['bar', true, true]);
+			expect(t.levelEntries(bar, ['foo/bar', 'bar', 'qux'])).toEqual(['foo/bar', 'bar']);
+			expect(t.flatEntries(bar, ['foo/bar', 'qux'])).toEqual(['foo/bar']);
+		});
+
+		it('finds them for a sub-folder of that folder too', () => {
+			const t = tree([note('A', 'foo/bar/x/1'), note('B', 'bar/y')], {
+				topLevelFolders: ['foo/bar'],
+				folderOrderEnd: ['foo/bar/x'],
+				flatFolders: ['foo/bar/x'],
+			});
+			const x = t.children(t.root().folders[0]!).folders.find((f) => f.label === 'x')!;
+			expect([x.isPinned, x.isFlat, t.levelTag(x)]).toEqual([true, true, 'bar/x']);
+			expect(t.levelEntries(x, ['foo/bar/x'])).toEqual(['foo/bar/x']);
+			expect(t.flatEntries(x, ['foo/bar/x'])).toEqual(['foo/bar/x']);
+		});
+
 		it('puts the folders ordered by hand first, in that order', () => {
 			const notes = [note('A', 'aa'), note('B', 'bb'), note('C', 'cc'), note('D', 'dd')];
 			const t = tree(notes, { folderOrder: ['dd', 'bb'] });

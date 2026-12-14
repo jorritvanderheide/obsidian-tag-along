@@ -10,6 +10,11 @@ breaking is in [Compatibility](docs/compatibility.md).
   untagged note or one whose tags are all filter-only. Before, the command
   wasn't in the command palette for such a note, its hotkey did nothing, and
   the file menu didn't offer it.
+- **Unpin from the bottom** and **Show sub-folders** now work on a folder you
+  moved to the top level and pinned or flattened, like `bar` from `foo/bar`,
+  once a top-level tag `bar` merged into it. The same goes for its
+  sub-folders. Before, the click did nothing, and the folder stayed pinned or
+  flat.
 
 ## 2.6.1
 
