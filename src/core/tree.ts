@@ -162,6 +162,49 @@ export class TagTree {
 		return this.tags.entriesFor(entries, node.chain.slice(-1));
 	}
 
+	/** The entries of exclusive folders that make this folder exclusive, as stored. A compacted folder can be through any tag in its chain. */
+	exclusiveEntries(node: FolderNode, entries: readonly string[]): string[] {
+		return this.tags.entriesFor(entries, node.chain);
+	}
+
+	/** Flat folders after this folder is flattened, or shown with its sub-folders again when it is flat. */
+	toggleFlat(node: FolderNode, s: Pick<TreeOptions, 'flatFolders'>): Pick<TreeOptions, 'flatFolders'> {
+		const { flatFolders } = s;
+		return {
+			flatFolders: node.isFlat
+				? without(flatFolders, this.flatEntries(node, flatFolders))
+				: [...flatFolders, ...this.sourceTags(node).slice(0, 1)],
+		};
+	}
+
+	/** Folder order and pinned folders after this folder is pinned to the bottom, or unpinned. Either way, it leaves the folder order. */
+	togglePin(
+		node: FolderNode,
+		s: Pick<TreeOptions, 'folderOrder' | 'folderOrderEnd'>,
+	): Pick<TreeOptions, 'folderOrder' | 'folderOrderEnd'> {
+		const { folderOrderEnd } = s;
+		return {
+			...this.followSortOrder(node, s),
+			folderOrderEnd: node.isPinned
+				? without(folderOrderEnd, this.levelEntries(node, folderOrderEnd))
+				: [...folderOrderEnd, this.levelTag(node)],
+		};
+	}
+
+	/** Folder order without this folder, so it follows the sort order again. */
+	followSortOrder(node: FolderNode, s: Pick<TreeOptions, 'folderOrder'>): Pick<TreeOptions, 'folderOrder'> {
+		return { folderOrder: without(s.folderOrder, this.levelEntries(node, s.folderOrder)) };
+	}
+
+	/** Exclusive folders after this folder keeps its notes to itself, or lets them go again when it does. */
+	toggleExclusive(node: FolderNode, s: Pick<TreeOptions, 'exclusiveFolders'>): Pick<TreeOptions, 'exclusiveFolders'> {
+		const current = this.exclusiveEntries(node, s.exclusiveFolders);
+		return {
+			exclusiveFolders:
+				current.length > 0 ? without(s.exclusiveFolders, current) : [...s.exclusiveFolders, this.levelTag(node)],
+		};
+	}
+
 	/** True when a folder can be flattened, or shown with sub-folders again: one without sub-folders has nothing to flatten. */
 	canToggleFlat(node: FolderNode): boolean {
 		return node.isFlat || this.children(node).folders.length > 0;
@@ -450,6 +493,11 @@ function spelling(tag: string, written: readonly string[], lower?: readonly stri
 		if (lowered.length === spelled.length && isTagOrChild(lowered, tag)) return spelled.slice(0, tag.length);
 	}
 	return undefined;
+}
+
+/** `list` without `entries`. */
+function without(list: readonly string[], entries: readonly string[]): string[] {
+	return list.filter((entry) => !entries.includes(entry));
 }
 
 /** The modified time of the most recently modified note. */

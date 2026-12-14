@@ -281,6 +281,29 @@ describe('TagTree', () => {
 			expect(t.flatEntries(x, ['foo/bar/x'])).toEqual(['foo/bar/x']);
 		});
 
+		it('works out what the folder menu stores', () => {
+			const notes = [note('A', 'foo/bar/x'), note('B', 'bar/y'), note('C', 'qux/1')];
+			const stored = {
+				topLevelFolders: ['foo/bar'],
+				folderOrder: ['foo/bar', 'qux'],
+				folderOrderEnd: ['foo/bar'],
+				flatFolders: ['foo/bar'],
+				exclusiveFolders: ['foo/bar'],
+			};
+			const t = tree(notes, stored);
+			const bar = t.root().folders.find((f) => f.label === 'bar');
+			const qux = t.root().folders.find((f) => f.label === 'qux');
+			// The merged bar is pinned, flat and exclusive by its old name, so its items take that out.
+			expect(t.togglePin(bar!, stored)).toEqual({ folderOrder: ['qux'], folderOrderEnd: [] });
+			expect(t.toggleFlat(bar!, stored)).toEqual({ flatFolders: [] });
+			expect(t.toggleExclusive(bar!, stored)).toEqual({ exclusiveFolders: [] });
+			// qux is none of them yet, so its items add it, and pinning takes it out of the folder order.
+			expect(t.togglePin(qux!, stored)).toEqual({ folderOrder: ['foo/bar'], folderOrderEnd: ['foo/bar', 'qux'] });
+			expect(t.toggleFlat(qux!, stored)).toEqual({ flatFolders: ['foo/bar', 'qux'] });
+			expect(t.toggleExclusive(qux!, stored)).toEqual({ exclusiveFolders: ['foo/bar', 'qux'] });
+			expect(t.followSortOrder(qux!, stored)).toEqual({ folderOrder: ['foo/bar'] });
+		});
+
 		it('puts the folders ordered by hand first, in that order', () => {
 			const notes = [note('A', 'aa'), note('B', 'bb'), note('C', 'cc'), note('D', 'dd')];
 			const t = tree(notes, { folderOrder: ['dd', 'bb'] });
