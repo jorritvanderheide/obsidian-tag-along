@@ -1,6 +1,6 @@
 import { compareFolders, compareNotes, type FolderSort, type NoteSort } from './sort';
 import { TagMap, type TagMapOptions } from './tag-map';
-import { isTagOrChild, namespaceOf, type NoteEntry } from './tags';
+import { isTagOrChild, lastSegment, namespaceOf, type NoteEntry } from './tags';
 
 export interface TreeOptions extends TagMapOptions {
 	/** Merge a folder with its only sub-folder when the folder has no notes of its own. */
@@ -210,13 +210,7 @@ export class TagTree {
 	/** A shown tag as written in the notes it came from, e.g. `Foo/Bar` for the moved `bar`. */
 	private writtenTag(tag: string, notes: NoteEntry[]): string {
 		const original = this.tags.originalTag(tag) ?? tag;
-		for (const written of notes[0]?.tags ?? []) {
-			const lower = written.toLowerCase();
-			if (lower.length === written.length && (lower === original || lower.startsWith(original + '/'))) {
-				return written.slice(0, original.length);
-			}
-		}
-		return original;
+		return spelling(original, notes[0]?.tags ?? []) ?? original;
 	}
 
 	root(): Children {
@@ -404,16 +398,8 @@ export class TagTree {
 	}
 
 	private spellingOf(tag: string): string {
-		const start = tag.lastIndexOf('/') + 1;
 		const note = this.notesUnder.get(tag)?.[0];
-		if (note) {
-			const lower = this.tags.lowerTagsOf(note);
-			const index = lower.findIndex((t) => t === tag || t.startsWith(tag + '/'));
-			const written = this.tags.tagsOf(note)[index];
-			// Lower-casing can change the length of some characters; then fall back to the lower-case name.
-			if (written && written.length === lower[index]?.length) return written.slice(start, tag.length);
-		}
-		return tag.slice(start);
+		return lastSegment((note && spelling(tag, this.tags.tagsOf(note), this.tags.lowerTagsOf(note))) ?? tag);
 	}
 
 	/**
@@ -436,6 +422,20 @@ export class TagTree {
 	private sortNotes(notes: NoteEntry[]): NoteEntry[] {
 		return [...notes].sort(compareNotes(this.options.noteSort));
 	}
+}
+
+/**
+ * `tag` (lower-case) as spelled in `written`, a note's tags: the first that is it or a tag below it.
+ * Pass `lower`, the same tags lower-cased, when they are at hand. Lower-casing can change the length
+ * of some characters; such a spelling is passed over.
+ */
+function spelling(tag: string, written: readonly string[], lower?: readonly string[]): string | undefined {
+	for (let i = 0; i < written.length; i++) {
+		const spelled = written[i] ?? '';
+		const lowered = lower?.[i] ?? spelled.toLowerCase();
+		if (lowered.length === spelled.length && isTagOrChild(lowered, tag)) return spelled.slice(0, tag.length);
+	}
+	return undefined;
 }
 
 /** The modified time of the most recently modified note. */

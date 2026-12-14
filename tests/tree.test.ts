@@ -93,6 +93,12 @@ describe('TagTree', () => {
 		expect(outline(t, t.root())).toEqual(['Domain/', '  Coding/', '    A', '    B']);
 	});
 
+	it('falls back to the lower-case name when lower-casing changes its length', () => {
+		// "İ" lower-cases to two characters.
+		const t = tree([note('A', 'İzmir/Port')]);
+		expect(outline(t, t.root())).toEqual(['i̇zmir/', '  port/', '    A']);
+	});
+
 	it('hides untagged notes unless enabled', () => {
 		const notes = [note('A', 'x'), note('Loose')];
 		expect(outline(tree(notes), tree(notes).root(), 1)).toEqual(['x/']);
