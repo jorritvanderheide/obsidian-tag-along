@@ -2,11 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
 	fileNameFor,
 	isNoteVisible,
+	lastSegment,
 	type NoteEntry,
 	noteTitle,
 	renameHeading,
 	tagsWithParents,
 } from '../src/core/tags';
+
+describe('lastSegment', () => {
+	it('gives the last level of a tag, or the tag itself at the top', () => {
+		expect(lastSegment('domain/coding/git')).toBe('git');
+		expect(lastSegment('domain')).toBe('domain');
+	});
+});
 
 describe('tagsWithParents', () => {
 	it('adds every parent level, without duplicates, sorted', () => {

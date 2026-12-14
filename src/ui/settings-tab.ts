@@ -6,6 +6,7 @@ import {
 	type SettingDefinitionList,
 	type TFolder,
 } from 'obsidian';
+import { lastSegment } from '../core/tags';
 import type TagAlongPlugin from '../main';
 import { ChoiceModal } from './choice-modal';
 
@@ -36,7 +37,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 		// (tags in the vault, counts) is read when it is shown or clicked.
 		const settings = () => this.plugin.settings;
 		const allTags = () => this.plugin.index.allTags();
-		const topLevelNames = () => settings().topLevelFolders.map((tag) => tag.slice(tag.lastIndexOf('/') + 1));
+		const topLevelNames = () => settings().topLevelFolders.map(lastSegment);
 		return [
 			{
 				type: 'group',

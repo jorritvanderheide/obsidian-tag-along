@@ -21,6 +21,11 @@ export function namespaceOf(tag: string): string {
 	return slash === -1 ? tag : tag.slice(0, slash);
 }
 
+/** The last segment of a tag, the name its folder gets at the top level: `domain/coding` -> `coding`. */
+export function lastSegment(tag: string): string {
+	return tag.slice(tag.lastIndexOf('/') + 1);
+}
+
 /** True when `tag` equals `ancestor` or is nested below it. Both must be normalized. */
 export function isTagOrChild(tag: string, ancestor: string): boolean {
 	return tag === ancestor || tag.startsWith(ancestor + '/');

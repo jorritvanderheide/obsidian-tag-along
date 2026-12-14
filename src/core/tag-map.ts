@@ -1,4 +1,4 @@
-import { isTagOrChild, namespaceOf, type NoteEntry, normalizeTag } from './tags';
+import { isTagOrChild, lastSegment, namespaceOf, type NoteEntry, normalizeTag } from './tags';
 
 export interface TagMapOptions {
 	/** Tags that, with their sub-tags, get no folder. Notes still appear under their other tags. */
@@ -143,8 +143,4 @@ function push(map: Map<string, string[]>, key: string, value: string): void {
 	const list = map.get(key);
 	if (list) list.push(value);
 	else map.set(key, [value]);
-}
-
-function lastSegment(tag: string): string {
-	return tag.slice(tag.lastIndexOf('/') + 1);
 }

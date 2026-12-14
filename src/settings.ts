@@ -1,5 +1,5 @@
 import { FOLDER_SORTS, type FolderSort, NOTE_SORTS, type NoteSort } from './core/sort';
-import { namespaceOf, normalizeTag } from './core/tags';
+import { lastSegment, namespaceOf, normalizeTag } from './core/tags';
 
 /** Bump when stored settings change shape, and add a step to `upgrades`. */
 export const SETTINGS_VERSION = 4;
@@ -224,11 +224,6 @@ function subTags(value: unknown): string[] {
 /** Filter folders go by top-level tag, so only those can be filter-only. */
 function topLevelTags(value: unknown): string[] {
 	return tags(value).filter((tag) => !tag.includes('/'));
-}
-
-/** The last level of a tag: the name its folder gets at the top level. */
-function lastSegment(tag: string): string {
-	return tag.slice(tag.lastIndexOf('/') + 1);
 }
 
 function icons(value: unknown): Record<string, string> {
