@@ -55,6 +55,12 @@ export function tagsWithParents(tags: Iterable<string>): string[] {
 	return [...result].sort();
 }
 
+/** The tags among `tags` that have sub-tags among them: only those have sub-folders to flatten. */
+export function parentTags(tags: readonly string[]): string[] {
+	const parents = new Set(tags.filter((tag) => tag.includes('/')).map((tag) => tag.slice(0, tag.lastIndexOf('/'))));
+	return tags.filter((tag) => parents.has(tag));
+}
+
 export interface NoteScope {
 	excludedTags: string[];
 	includedFolders: string[];

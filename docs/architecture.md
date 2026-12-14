@@ -32,7 +32,7 @@ flowchart LR
 | File | What it decides |
 | --- | --- |
 | `tags.ts` | What a tag is: normalising, namespaces, which notes are in scope, a note's display title. |
-| `tag-map.ts` | Which tags each note has *in the tree*, after hidden, exclusive and top-level folders are applied. |
+| `tag-map.ts` | Which tags each note has *in the tree*, after hidden, exclusive and top-level folders are applied, and which tags the settings offer as filter-only or hidden. |
 | `tree.ts` | The folders: grouping, compacting, filter folders, flat folders, ordering. See [Tree model](tree-model.md). |
 | `sort.ts` | The note and folder sort orders. |
 | `reorder.ts` | Where a folder lands when you drag it. |

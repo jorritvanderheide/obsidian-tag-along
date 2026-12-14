@@ -183,7 +183,7 @@ function addExclusiveItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: F
  * offered as filters, so they cannot. Like a hidden folder, it cannot be right-clicked afterwards.
  */
 function addFilterOnlyItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
-	if (!node.isTopLevel || tree.tags.movedFrom(node.chain[0] ?? '').length > 0) return;
+	if (!node.isTopLevel || tree.tags.isMoved(node.chain[0] ?? '')) return;
 	const tag = tree.levelTag(node);
 	menu.addItem((item) =>
 		item

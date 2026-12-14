@@ -84,6 +84,21 @@ export class TagMap {
 		return this.movedByName.get(namespace) ?? [];
 	}
 
+	/** True for a top-level folder that sub-tags were moved into. Such a folder is never offered as a filter. */
+	isMoved(namespace: string): boolean {
+		return this.movedByName.has(namespace);
+	}
+
+	/** The tags offered as filter-only: top-level ones, apart from folders that sub-tags were moved into. */
+	filterOnlyChoices(tags: readonly string[]): string[] {
+		return tags.filter((tag) => !tag.includes('/') && !this.isMoved(tag));
+	}
+
+	/** The tags offered for hiding: these, and the folders sub-tags were moved into, by the name they get. Sorted. */
+	hiddenChoices(tags: readonly string[]): string[] {
+		return [...new Set([...tags, ...this.movedByName.keys()])].sort();
+	}
+
 	private map(noteTags: string[]): { shown: string[]; lower: string[] } {
 		const shown: string[] = [];
 		const lower: string[] = [];

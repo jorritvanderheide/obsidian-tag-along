@@ -6,7 +6,8 @@ import {
 	type SettingDefinitionList,
 	type TFolder,
 } from 'obsidian';
-import { lastSegment } from '../core/tags';
+import { TagMap } from '../core/tag-map';
+import { parentTags } from '../core/tags';
 import type TagAlongPlugin from '../main';
 import { ChoiceModal } from './choice-modal';
 
@@ -37,7 +38,8 @@ export class TagAlongSettingTab extends PluginSettingTab {
 		// (tags in the vault, counts) is read when it is shown or clicked.
 		const settings = () => this.plugin.settings;
 		const allTags = () => this.plugin.index.allTags();
-		const topLevelNames = () => settings().topLevelFolders.map(lastSegment);
+		// The pickers only need the moved folders, so this maps no notes and builds no tree.
+		const tagMap = () => new TagMap([], settings());
 		return [
 			{
 				type: 'group',
@@ -101,7 +103,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 						items: [
 							this.tagList(
 								'flatFolders',
-								() => withSubTags(allTags()),
+								() => parentTags(allTags()),
 								'Flatten a folder',
 								'Choose a folder to flatten...',
 								'No flat folders.',
@@ -131,8 +133,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 						items: [
 							this.tagList(
 								'filterOnlyFolders',
-								// Folders moved to the top level are never offered as filters.
-								() => allTags().filter((tag) => !tag.includes('/') && !topLevelNames().includes(tag)),
+								() => tagMap().filterOnlyChoices(allTags()),
 								'Add a folder',
 								'Choose a top-level tag to show only as a filter...',
 								'No filter-only folders.',
@@ -147,7 +148,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 						items: [
 							this.tagList(
 								'hiddenFolders',
-								() => [...new Set([...allTags(), ...topLevelNames()])].sort(),
+								() => tagMap().hiddenChoices(allTags()),
 								'Hide a folder',
 								'Choose a tag to hide...',
 								'No hidden folders.',
@@ -279,12 +280,6 @@ export class TagAlongSettingTab extends PluginSettingTab {
 	private addTo(key: ListKey, value: string): void {
 		void this.plugin.updateSettings((s) => ({ [key]: [...s[key], value] }));
 	}
-}
-
-/** The tags that have sub-tags: only those have sub-folders to flatten. */
-function withSubTags(tags: string[]): string[] {
-	const parents = new Set(tags.filter((tag) => tag.includes('/')).map((tag) => tag.slice(0, tag.lastIndexOf('/'))));
-	return tags.filter((tag) => parents.has(tag));
 }
 
 function countLabel(count: number, singular: string, plural: string): string {

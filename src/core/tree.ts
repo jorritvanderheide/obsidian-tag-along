@@ -352,7 +352,7 @@ export class TagTree {
 		for (const note of notes) {
 			for (const noteTag of this.tagsOf(note)) {
 				const namespace = namespaceOf(noteTag);
-				if (namespaces.includes(namespace) || this.tags.movedFrom(namespace).length > 0) continue;
+				if (namespaces.includes(namespace) || this.tags.isMoved(namespace)) continue;
 				let filter = filters.get(namespace);
 				if (!filter) filters.set(namespace, (filter = { notes: [], tagCounts: new Map() }));
 				filter.tagCounts.set(noteTag, (filter.tagCounts.get(noteTag) ?? 0) + 1);

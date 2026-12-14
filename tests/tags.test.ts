@@ -5,6 +5,7 @@ import {
 	lastSegment,
 	type NoteEntry,
 	noteTitle,
+	parentTags,
 	renameHeading,
 	tagsWithParents,
 } from '../src/core/tags';
@@ -25,6 +26,12 @@ describe('tagsWithParents', () => {
 			'foo/baz/qux',
 			'quux',
 		]);
+	});
+});
+
+describe('parentTags', () => {
+	it('keeps the tags that have sub-tags', () => {
+		expect(parentTags(['foo', 'foo/bar', 'foo/bar/baz', 'qux'])).toEqual(['foo', 'foo/bar']);
 	});
 });
 

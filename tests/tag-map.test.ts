@@ -95,5 +95,24 @@ describe('TagMap', () => {
 			expect(m.movedFrom('baz')).toEqual(['foo/bar/baz']);
 			expect(m.movedFrom('qux')).toEqual([]);
 		});
+
+		it('knows which top-level folders sub-tags were moved into', () => {
+			const m = map([note('A', 'foo/bar/x')], { topLevelFolders: ['foo/bar'] });
+			expect(m.isMoved('bar')).toBe(true);
+			expect(m.isMoved('foo')).toBe(false);
+		});
+	});
+
+	describe('choices for the settings', () => {
+		const m = map([note('A', 'foo/bar/x'), note('B', 'qux')], { topLevelFolders: ['foo/bar'] });
+
+		it('offers top-level tags as filter-only, apart from folders sub-tags were moved into', () => {
+			expect(m.filterOnlyChoices(['bar', 'foo', 'foo/bar', 'qux'])).toEqual(['foo', 'qux']);
+		});
+
+		it('offers every tag for hiding, and moved folders by the name they get', () => {
+			expect(m.hiddenChoices(['qux', 'foo', 'foo/bar'])).toEqual(['bar', 'foo', 'foo/bar', 'qux']);
+			expect(m.hiddenChoices(['bar', 'foo'])).toEqual(['bar', 'foo']);
+		});
 	});
 });
