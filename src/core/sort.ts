@@ -6,6 +6,11 @@ export type NoteSort = (typeof NOTE_SORTS)[number];
 export const FOLDER_SORTS = ['name-asc', 'name-desc', 'count-desc', 'count-asc', 'modified-desc'] as const;
 export type FolderSort = (typeof FOLDER_SORTS)[number];
 
+/** True when notes or folders are ordered by a date, so a note's dates changing can move it. */
+export function sortsByDate(noteSort: NoteSort, folderSort: FolderSort): boolean {
+	return !noteSort.startsWith('name') || folderSort === 'modified-desc';
+}
+
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 const byName = (a: string, b: string) => collator.compare(a, b);

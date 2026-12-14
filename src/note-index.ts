@@ -1,4 +1,5 @@
 import { type App, getAllTags, type TFile } from 'obsidian';
+import { sortsByDate } from './core/sort';
 import { isNoteVisible, type NoteEntry, normalizeTag, noteTitle, tagsWithParents, uniqueTags } from './core/tags';
 import type { TagAlongSettings } from './settings';
 
@@ -42,7 +43,9 @@ export class NoteIndex {
 			!previous ||
 			previous.name !== next.name ||
 			previous.tags.join('\n') !== next.tags.join('\n') ||
-			(this.sortsByDate() && (previous.mtime !== next.mtime || previous.ctime !== next.ctime));
+			// Typing in a note changes its dates, which only redraws the tree when it is sorted by them.
+			(sortsByDate(this.settings().noteSort, this.settings().folderSort) &&
+				(previous.mtime !== next.mtime || previous.ctime !== next.ctime));
 		if (changed) this.changes++;
 		return changed;
 	}
@@ -57,12 +60,6 @@ export class NoteIndex {
 	visibleNotes(): NoteEntry[] {
 		const scope = this.settings();
 		return [...this.notes.values()].filter((note) => isNoteVisible(note, scope));
-	}
-
-	/** Dates only change the tree when notes or folders are sorted by them; otherwise typing does not redraw it. */
-	private sortsByDate(): boolean {
-		const { noteSort, folderSort } = this.settings();
-		return !noteSort.startsWith('name') || folderSort === 'modified-desc';
 	}
 
 	/** Every tag in the vault and its parent levels (normalized), for pickers. */

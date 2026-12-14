@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareFolders, compareNotes } from '../src/core/sort';
+import { compareFolders, compareNotes, FOLDER_SORTS, NOTE_SORTS, sortsByDate } from '../src/core/sort';
 import type { NoteEntry } from '../src/core/tags';
 
 const note = (name: string, mtime: number, ctime: number): NoteEntry => ({ path: `${name}.md`, name, mtime, ctime, tags: [] });
@@ -37,5 +37,17 @@ describe('compareFolders', () => {
 
 	it('sorts by most recently modified note, with names breaking ties', () => {
 		expect(labels('modified-desc')).toEqual(['Alpha', 'beta', 'gamma']);
+	});
+});
+
+describe('sortsByDate', () => {
+	it('is true for every note sort by date, and for folders by their newest note', () => {
+		expect(NOTE_SORTS.filter((sort) => sortsByDate(sort, 'name-asc'))).toEqual([
+			'modified-desc',
+			'modified-asc',
+			'created-desc',
+			'created-asc',
+		]);
+		expect(FOLDER_SORTS.filter((sort) => sortsByDate('name-asc', sort))).toEqual(['modified-desc']);
 	});
 });
