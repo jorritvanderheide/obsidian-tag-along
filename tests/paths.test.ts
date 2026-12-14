@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixFolderCase, isInFolder, renameFolderPaths } from '../src/core/paths';
+import { fixFolderCase, isInFolder, renameFolderPaths, trimSlashes } from '../src/core/paths';
 
 describe('renameFolderPaths', () => {
 	it('follows a renamed folder, including entries inside it', () => {
@@ -23,6 +23,13 @@ describe('isInFolder', () => {
 		expect(isInFolder('Foobar/a.md', 'Foo')).toBe(false);
 		expect(isInFolder('foo/a.md', 'Foo')).toBe(false);
 		expect(isInFolder('Foo/a.md', '')).toBe(false);
+	});
+});
+
+describe('trimSlashes', () => {
+	it('takes slashes off both ends and keeps the ones inside', () => {
+		expect(trimSlashes('//Foo/Bar/')).toBe('Foo/Bar');
+		expect(trimSlashes('/')).toBe('');
 	});
 });
 

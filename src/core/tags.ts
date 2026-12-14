@@ -1,4 +1,4 @@
-import { isInFolder } from './paths';
+import { isInFolder, trimSlashes } from './paths';
 
 /** A note as seen by the tag tree. Tags are stored without `#`. */
 export interface NoteEntry {
@@ -12,7 +12,7 @@ export interface NoteEntry {
 
 /** Strips a leading `#` and surrounding slashes, and lower-cases the tag. */
 export function normalizeTag(tag: string): string {
-	return tag.trim().replace(/^#/, '').replace(/^\/+|\/+$/g, '').toLowerCase();
+	return trimSlashes(tag.trim().replace(/^#/, '')).toLowerCase();
 }
 
 /** The first segment of a tag: `domain/coding` -> `domain`. */

@@ -1,3 +1,4 @@
+import { trimSlashes } from './core/paths';
 import { FOLDER_SORTS, type FolderSort, NOTE_SORTS, type NoteSort } from './core/sort';
 import { lastSegment, namespaceOf, normalizeTag } from './core/tags';
 
@@ -242,7 +243,7 @@ function icons(value: unknown): Record<string, string> {
 }
 
 function folders(value: unknown): string[] {
-	return unique(strings(value).map((f) => f.trim().replace(/^\/+|\/+$/g, '')));
+	return unique(strings(value).map((f) => trimSlashes(f.trim())));
 }
 
 function commaList(value: unknown): string[] {
