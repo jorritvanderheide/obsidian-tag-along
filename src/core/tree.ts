@@ -148,6 +148,30 @@ export class TagTree {
 		return [...byNamespace.values()].reverse();
 	}
 
+	/** True when a folder can be flattened, or shown with sub-folders again: one without sub-folders has nothing to flatten. */
+	canToggleFlat(node: FolderNode): boolean {
+		return node.isFlat || this.children(node).folders.length > 0;
+	}
+
+	/** The sub-tags moved into a top-level folder, which moving it back takes out of the settings. */
+	movedInto(node: FolderNode): readonly string[] {
+		return node.isTopLevel ? this.tags.movedFrom(node.chain[0] ?? '') : [];
+	}
+
+	/**
+	 * The tag that moves a sub-folder to the top level, with its own sub-tags, under its last name.
+	 * Undefined for a top-level folder, and for one that merges several tags.
+	 */
+	movableTag(node: FolderNode): string | undefined {
+		if (node.isTopLevel) return undefined;
+		return this.tags.originalTag(node.chain[node.chain.length - 1] ?? '') || undefined;
+	}
+
+	/** True for a top-level folder that can show up only as a filter. Folders moved to the top level are never filters. */
+	canBeFilterOnly(node: FolderNode): boolean {
+		return node.isTopLevel && !this.tags.isMoved(node.chain[0] ?? '');
+	}
+
 	/** The folders to open to reach the folder of `tag` (as written in a note), or undefined when it is not shown. */
 	pathToTag(tag: string): FolderNode[] | undefined {
 		const shown = this.tags.shownTag(tag);

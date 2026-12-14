@@ -79,6 +79,17 @@ export class TagMap {
 		return shown;
 	}
 
+	/**
+	 * The entries of a folder setting, as written in notes, that end up at any of `shown`, tags as
+	 * shown in the tree. Several can, e.g. once a moved tag merges with a plain one.
+	 */
+	entriesFor(entries: readonly string[], shown: readonly string[]): string[] {
+		return entries.filter((entry) => {
+			const tag = this.shownTag(entry);
+			return tag !== undefined && shown.includes(tag);
+		});
+	}
+
 	/** The sub-tags moved into the top-level folder `namespace`. */
 	movedFrom(namespace: string): readonly string[] {
 		return this.movedByName.get(namespace) ?? [];

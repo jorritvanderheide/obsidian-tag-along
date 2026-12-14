@@ -103,6 +103,15 @@ describe('TagMap', () => {
 		});
 	});
 
+	describe('entriesFor', () => {
+		it('gives the setting entries that end up at the shown tags, as they are stored', () => {
+			const m = map([note('A', 'foo/bar'), note('B', 'bar')], { topLevelFolders: ['foo/bar'], hiddenFolders: ['corge'] });
+			expect(m.entriesFor(['foo/bar', 'bar', 'qux', 'corge'], ['bar'])).toEqual(['foo/bar', 'bar']);
+			expect(m.entriesFor(['foo/bar', 'qux/x'], ['qux', 'qux/x'])).toEqual(['qux/x']);
+			expect(m.entriesFor(['corge'], [])).toEqual([]);
+		});
+	});
+
 	describe('choices for the settings', () => {
 		const m = map([note('A', 'foo/bar/x'), note('B', 'qux')], { topLevelFolders: ['foo/bar'] });
 

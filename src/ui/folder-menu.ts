@@ -46,8 +46,7 @@ function addCopyItem(menu: Menu, tree: TagTree, node: FolderNode): void {
 /** Lets a folder list every note below it instead of showing sub-folders, and go back. */
 function addFlatItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
 	const target = tree.sourceTags(node)[0];
-	// Nothing to flatten in a folder that has no sub-folders.
-	if (target === undefined || (!node.isFlat && tree.children(node).folders.length === 0)) return;
+	if (target === undefined || !tree.canToggleFlat(node)) return;
 	menu.addItem((item) =>
 		item
 			.setTitle(node.isFlat ? 'Show sub-folders' : 'Flatten folder')
@@ -64,7 +63,7 @@ function addFlatItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 
 /** Lets a sub-tag folder move to the top level, and one that did move go back. */
 function addTopLevelItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
-	const moved = node.isTopLevel ? tree.tags.movedFrom(node.chain[0] ?? '') : [];
+	const moved = tree.movedInto(node);
 	if (moved.length > 0) {
 		menu.addItem((item) =>
 			item
@@ -78,8 +77,7 @@ function addTopLevelItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fo
 		);
 		return;
 	}
-	// A sub-tag moves to the top of the tree with its own sub-tags, under its last name.
-	const target = node.isTopLevel ? undefined : tree.tags.originalTag(node.chain[node.chain.length - 1] ?? '');
+	const target = tree.movableTag(node);
 	if (!target) return;
 	menu.addItem((item) =>
 		item
@@ -109,9 +107,8 @@ function addPinItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderN
 
 /** Lets a folder that was dragged into place follow the sort order again. */
 function addSortOrderItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
-	// Several entries can end up at the same folder, e.g. once a moved tag merges with a plain one.
-	const shown = node.chain[0];
-	const placed = plugin.settings.folderOrder.filter((tag) => tree.tags.shownTag(tag) === shown);
+	// Folder order goes by the tag at the folder's own level.
+	const placed = tree.tags.entriesFor(plugin.settings.folderOrder, node.chain.slice(0, 1));
 	if (placed.length === 0) return;
 	menu.addItem((item) =>
 		item
@@ -158,10 +155,7 @@ function addIconItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folde
 /** Lets a folder keep its notes out of every other folder, and let them go again. */
 function addExclusiveItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
 	// A compacted folder can be exclusive through any tag in its chain.
-	const current = plugin.settings.exclusiveFolders.filter((tag) => {
-		const shown = tree.tags.shownTag(tag);
-		return shown !== undefined && node.chain.includes(shown);
-	});
+	const current = tree.tags.entriesFor(plugin.settings.exclusiveFolders, node.chain);
 	const tag = tree.levelTag(node);
 	menu.addItem((item) =>
 		item
@@ -183,7 +177,7 @@ function addExclusiveItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: F
  * offered as filters, so they cannot. Like a hidden folder, it cannot be right-clicked afterwards.
  */
 function addFilterOnlyItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderNode): void {
-	if (!node.isTopLevel || tree.tags.isMoved(node.chain[0] ?? '')) return;
+	if (!tree.canBeFilterOnly(node)) return;
 	const tag = tree.levelTag(node);
 	menu.addItem((item) =>
 		item

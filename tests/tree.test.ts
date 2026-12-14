@@ -198,6 +198,13 @@ describe('TagTree', () => {
 			expect(t.root().folders.map((f) => f.isFlat)).toEqual([true, false]);
 		});
 
+		it('can be turned on for a folder with sub-folders, and off for a flat one', () => {
+			const t = tree(notes);
+			expect(t.root().folders.map((f) => t.canToggleFlat(f))).toEqual([true, false]);
+			const flat = tree(notes, { flatFolders: ['foo'] });
+			expect(flat.root().folders.map((f) => flat.canToggleFlat(f))).toEqual([true, false]);
+		});
+
 		it('follows a moved folder to the top level and drops a hidden one', () => {
 			const t = tree(notes, { flatFolders: ['foo/bar', 'other'], topLevelFolders: ['foo/bar'], hiddenFolders: ['other'] });
 			expect(outline(t, t.root())).toEqual(['bar/', '  A', '  B', 'foo/', '  qux/', '    C']);
@@ -346,6 +353,27 @@ describe('TagTree', () => {
 			const t = tree(notes, { topLevelFolders: ['foo/bar'], filterFolders: true });
 			const qux = t.root().folders.find((f) => f.label === 'qux');
 			expect(qux && t.children(qux).filters.map((f) => f.label)).toEqual(['corge']);
+		});
+
+		it('tells the menu which folders can move up, move back or become filter-only', () => {
+			const t = tree([note('A', 'foo/bar/x', 'foo/qux'), note('B', 'corge')], { topLevelFolders: ['foo/bar'] });
+			const [bar, corge, foo] = t.root().folders;
+			expect([bar, corge, foo].map((f) => f?.label)).toEqual(['bar', 'corge', 'foo']);
+			expect(t.movedInto(bar!)).toEqual(['foo/bar']);
+			expect(t.movedInto(foo!)).toEqual([]);
+			expect(t.movableTag(bar!)).toBeUndefined();
+			expect(t.movableTag(t.children(foo!).folders[0]!)).toBe('foo/qux');
+			expect(t.movedInto(t.children(bar!).folders[0]!)).toEqual([]);
+			expect([bar, corge, foo].map((f) => t.canBeFilterOnly(f!))).toEqual([false, true, true]);
+			expect(t.canBeFilterOnly(t.children(foo!).folders[0]!)).toBe(false);
+		});
+
+		it('offers no move up for a folder that merges a moved tag with a namespace', () => {
+			const t = tree([note('A', 'foo/bar/x'), note('B', 'bar/y'), note('C', 'qux/bar/z')], {
+				topLevelFolders: ['foo/bar'],
+			});
+			const bar = t.root().folders.find((f) => f.label === 'bar')!;
+			expect(t.movableTag(t.children(bar).folders[0]!)).toBeUndefined();
 		});
 
 		it('is hidden when the moved tag itself is hidden, by either name', () => {
