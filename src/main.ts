@@ -122,11 +122,13 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 	 */
 	async updateSettings(change: SettingsChange): Promise<void> {
 		const previous = this.settings;
-		this.settings = applySettingsChange(previous, change);
-		if (JSON.stringify(previous) === JSON.stringify(this.settings)) {
+		const next = applySettingsChange(previous, change);
+		// The tree is cached by the settings object, so a change that changes nothing keeps the old one.
+		if (JSON.stringify(previous) === JSON.stringify(next)) {
 			this.refreshViews();
 			return;
 		}
+		this.settings = next;
 		await this.saveData(this.settings);
 		if (previous.showNoteTitles !== this.settings.showNoteTitles) this.index.rebuild();
 		// Lists in the settings tab are part of its definitions, which Obsidian only rebuilds on update().

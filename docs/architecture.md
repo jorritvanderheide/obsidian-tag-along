@@ -77,8 +77,9 @@ So opening a folder in a vault of 20,000 notes is a lookup, not a scan. See
 ## Settings changes
 
 `updateSettings` takes a patch or a function of the current settings, runs it
-through `migrateSettings` so every value is validated, and only saves and
-redraws when the result differs. Turning **Show note titles** on or off rebuilds
+through `migrateSettings` so every value is validated, and only saves when the
+result differs. When it doesn't, the settings object stays the same, so the
+panes redraw from the cached tree. Turning **Show note titles** on or off rebuilds
 the index, because display names live there.
 
 `onExternalSettingsChange` reloads `data.json` when a sync service changes it.
