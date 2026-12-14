@@ -156,7 +156,7 @@ export class TagTree {
 
 	/**
 	 * The folders to open to reach a note: the folder of its deepest tag in the first top-level folder
-	 * that holds it. Undefined when the note is not in the tree.
+	 * that holds it, or none for a note listed at the top. Undefined when the note is not in the tree.
 	 */
 	pathToNote(path: string): FolderNode[] | undefined {
 		const note = this.notes.find((n) => n.path === path);
@@ -167,7 +167,7 @@ export class TagTree {
 			const deepest = tags.find((tag) => isTagOrChild(tag, namespace) && !tags.some((other) => other.startsWith(tag + '/')));
 			if (deepest) return this.pathToShownTag(deepest);
 		}
-		return undefined;
+		return this.root().notes.includes(note) ? [] : undefined;
 	}
 
 	private pathToShownTag(tag: string): FolderNode[] | undefined {

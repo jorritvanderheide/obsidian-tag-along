@@ -442,6 +442,16 @@ describe('TagTree', () => {
 			expect(labels(t.pathToNote('A.md'))).toEqual(['foo', 'bar']);
 			expect(t.pathToNote('missing.md')).toBeUndefined();
 		});
+
+		it('finds a note listed at the top, with no folders to open', () => {
+			const notes = [note('A'), note('B', 'status/active'), note('C', 'foo')];
+			const t = tree(notes, { showUntagged: true, filterOnlyFolders: ['status'] });
+			expect(t.pathToNote('A.md')).toEqual([]);
+			expect(t.pathToNote('B.md')).toEqual([]);
+			const hidden = tree(notes, { filterOnlyFolders: ['status'] });
+			expect(hidden.pathToNote('A.md')).toBeUndefined();
+			expect(hidden.pathToNote('B.md')).toBeUndefined();
+		});
 	});
 
 	describe('compact folders', () => {

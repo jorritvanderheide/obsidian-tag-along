@@ -168,8 +168,10 @@ export class TagAlongView extends ItemView implements HoverParent {
 
 	/** Opens the folders down to a note, scrolls to it and flashes it. Returns false when it is not shown. */
 	revealNote(path: string): boolean {
-		const folder = this.openPath(this.tree?.pathToNote(path));
-		const noteEl = folder && this.renderer.noteRow(path, folder.key);
+		const folders = this.tree?.pathToNote(path);
+		if (!folders) return false;
+		// A note listed at the top has no folder to open, and its row sits at the root.
+		const noteEl = this.renderer.noteRow(path, this.openPath(folders)?.key ?? '');
 		if (!noteEl) return false;
 		this.input.setFocus(noteEl);
 		flash(noteEl);
