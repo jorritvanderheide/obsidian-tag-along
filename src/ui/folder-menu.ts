@@ -2,6 +2,7 @@ import { Menu, Notice } from 'obsidian';
 import type { FolderNode, TagTree } from '../core/tree';
 import type { PluginHost } from '../host';
 import { IconModal } from './icon-modal';
+import { FILTER_ONLY_FOLDERS, HIDDEN_FOLDERS } from './settings-tab';
 
 /** The icon chosen for a folder, looked up by the tags it stands for, deepest first. */
 export function folderIcon(icons: Record<string, string>, tree: TagTree, node: FolderNode): string | undefined {
@@ -178,7 +179,7 @@ function addFilterOnlyItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: 
 			.setIcon('filter')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({ filterOnlyFolders: [...s.filterOnlyFolders, tag] }));
-				new Notice(`#${tag} now only shows up as a filter folder. You can undo this in Settings → Tag Along → Filter-only folders.`);
+				new Notice(`#${tag} now only shows up as a filter folder. You can undo this in Settings → Tag Along → ${FILTER_ONLY_FOLDERS}.`);
 			}),
 	);
 }
@@ -192,7 +193,7 @@ function addHideItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 			.setIcon('eye-off')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({ hiddenFolders: [...s.hiddenFolders, tag] }));
-				new Notice(`#${tag} is hidden now. You can show it again in Settings → Tag Along → Hidden folders.`);
+				new Notice(`#${tag} is hidden now. You can show it again in Settings → Tag Along → ${HIDDEN_FOLDERS}.`);
 			}),
 	);
 }

@@ -23,6 +23,10 @@ type TagListKey =
 	| 'excludedTags';
 type ListKey = TagListKey | FolderListKey;
 
+// Named here and in the notices that point to them, so the two can't drift apart.
+export const FILTER_ONLY_FOLDERS = 'Filter-only folders';
+export const HIDDEN_FOLDERS = 'Hidden folders';
+
 export class TagAlongSettingTab extends PluginSettingTab {
 	icon = 'tags';
 
@@ -127,7 +131,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 					},
 					{
 						type: 'page',
-						name: 'Filter-only folders',
+						name: FILTER_ONLY_FOLDERS,
 						desc: 'This is for top-level tags you only filter by, like "status" or "priority". They lose their folder at the top of the tree, and only show up as grey filter folders inside other folders. With filter folders off, they don\'t show up at all. A note with no other tags counts as untagged. You can also right-click a top-level folder and choose "Show only as filter".',
 						displayValue: () => countLabel(settings().filterOnlyFolders.length, 'folder', 'folders'),
 						items: [
@@ -142,7 +146,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 					},
 					{
 						type: 'page',
-						name: 'Hidden folders',
+						name: HIDDEN_FOLDERS,
 						desc: 'These tags and their sub-tags get no folder, and no filter folder either. Their notes still show up under their other tags, and a note with no other tags counts as untagged. A sub-tag you moved to the top level stays visible, even when you hide its parent. You can also right-click a folder and choose "Hide folder".',
 						displayValue: () => countLabel(settings().hiddenFolders.length, 'folder', 'folders'),
 						items: [
