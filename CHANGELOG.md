@@ -3,7 +3,7 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
-## Unreleased
+## 2.6.2
 
 - **Reveal current note** and **Reveal in Tag Along** now work for a note
   listed at the top of the tree. With **Show untagged notes** on, that's an
