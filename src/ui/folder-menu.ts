@@ -53,9 +53,7 @@ function addFlatItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 			.setIcon(node.isFlat ? 'folder-tree' : 'list')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
-					flatFolders: node.isFlat
-						? s.flatFolders.filter((tag) => tag !== target)
-						: [...s.flatFolders, target],
+					flatFolders: toggled(s.flatFolders, node.isFlat ? [target] : [], target),
 				}));
 			}),
 	);
@@ -97,9 +95,7 @@ function addPinItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: FolderN
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
 					folderOrder: s.folderOrder.filter((ordered) => ordered !== tag),
-					folderOrderEnd: node.isPinned
-						? s.folderOrderEnd.filter((ordered) => ordered !== tag)
-						: [...s.folderOrderEnd, tag],
+					folderOrderEnd: toggled(s.folderOrderEnd, node.isPinned ? [tag] : [], tag),
 				}));
 			}),
 	);
@@ -163,10 +159,7 @@ function addExclusiveItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: F
 			.setIcon(current.length > 0 ? 'folder-open' : 'folder-lock')
 			.onClick(() => {
 				void plugin.updateSettings((s) => ({
-					exclusiveFolders:
-						current.length > 0
-							? s.exclusiveFolders.filter((exclusive) => !current.includes(exclusive))
-							: [...s.exclusiveFolders, tag],
+					exclusiveFolders: toggled(s.exclusiveFolders, current, tag),
 				}));
 			}),
 	);
@@ -202,4 +195,9 @@ function addHideItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Folder
 				new Notice(`#${tag} is hidden now. You can show it again in Settings → Tag Along → Hidden folders.`);
 			}),
 	);
+}
+
+/** What a menu item that turns a setting on or off stores: `list` without `present`, or, when none is there, with `value` added. */
+function toggled(list: readonly string[], present: readonly string[], value: string): string[] {
+	return present.length > 0 ? list.filter((entry) => !present.includes(entry)) : [...list, value];
 }

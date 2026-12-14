@@ -1,7 +1,13 @@
-import { setIcon } from 'obsidian';
+import { type App, setIcon, type TFile } from 'obsidian';
 import type { FocusRow } from '../core/keyboard';
 import type { NoteEntry } from '../core/tags';
 import { type Children, type FolderNode, isInsideFolder, type TagTree } from '../core/tree';
+
+/** The note a row stands for, or null when there is no row or its note is gone. */
+export function fileAt(app: App, rowEl: HTMLElement | undefined): TFile | null {
+	const path = rowEl?.dataset.path;
+	return path ? app.vault.getFileByPath(path) : null;
+}
 
 export interface FolderRow {
 	node: FolderNode;

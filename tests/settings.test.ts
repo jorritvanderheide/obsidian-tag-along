@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySettingsChange, DEFAULT_SETTINGS, migrateSettings, SETTINGS_VERSION } from '../src/settings';
+import { applySettingsChange, DEFAULT_SETTINGS, migrateSettings, SETTINGS_VERSION, toggle } from '../src/settings';
 
 describe('migrateSettings', () => {
 	it('returns defaults when nothing is stored', () => {
@@ -222,5 +222,14 @@ describe('applySettingsChange', () => {
 		const current = { ...DEFAULT_SETTINGS, folderIcons: { foo: 'star' } };
 		const next = applySettingsChange(current, (s) => ({ folderIcons: { ...s.folderIcons, bar: 'book' } }));
 		expect(next.folderIcons).toEqual({ foo: 'star', bar: 'book' });
+	});
+});
+
+describe('toggle', () => {
+	it('turns a setting the other way', () => {
+		const on = applySettingsChange(DEFAULT_SETTINGS, toggle('filterFolders'));
+		expect(on.filterFolders).toBe(!DEFAULT_SETTINGS.filterFolders);
+		expect(applySettingsChange(on, toggle('filterFolders'))).toEqual(DEFAULT_SETTINGS);
+		expect(applySettingsChange(DEFAULT_SETTINGS, toggle('compactFolders')).compactFolders).toBe(!DEFAULT_SETTINGS.compactFolders);
 	});
 });

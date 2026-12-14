@@ -11,13 +11,14 @@ import {
 import { reorderFolders } from '../core/reorder';
 import type { FolderNode, TagTree } from '../core/tree';
 import type { PluginHost } from '../host';
+import { toggle } from '../settings';
 import { folderIcon, showFolderMenu } from './folder-menu';
 import { showNoteMenu, showNotesMenu } from './note-menu';
 import { showSortMenu } from './sort-menu';
 import { TreeDrag } from './tree-drag';
 import { TreeInput } from './tree-input';
 import { TreeRename } from './tree-rename';
-import { type FolderRow, TreeRenderer } from './tree-renderer';
+import { fileAt, type FolderRow, TreeRenderer } from './tree-renderer';
 
 export const VIEW_TYPE = 'tag-along-view';
 
@@ -213,9 +214,8 @@ export class TagAlongView extends ItemView implements HoverParent {
 	}
 
 	private notesAt(noteEl: HTMLElement): TFile[] {
-		const path = noteEl.dataset.path ?? '';
-		const file = this.app.vault.getFileByPath(path);
-		return this.input.selectionFor(path) ?? (file ? [file] : []);
+		const file = fileAt(this.app, noteEl);
+		return this.input.selectionFor(noteEl.dataset.path ?? '') ?? (file ? [file] : []);
 	}
 
 	private toggleFolder(row: FolderRow): void {
@@ -238,10 +238,10 @@ export class TagAlongView extends ItemView implements HoverParent {
 		};
 		button('lucide-sort-asc', 'Change sort order', (evt) => showSortMenu(evt, this.plugin));
 		this.compactButton = button('folder-minus', 'Compact folders', () => {
-			void this.plugin.updateSettings((s) => ({ compactFolders: !s.compactFolders }));
+			void this.plugin.updateSettings(toggle('compactFolders'));
 		});
 		this.filterButton = button('filter', 'Filter folders', () => {
-			void this.plugin.updateSettings((s) => ({ filterFolders: !s.filterFolders }));
+			void this.plugin.updateSettings(toggle('filterFolders'));
 		});
 		this.expandButton = button('chevrons-down-up', 'Collapse all', () => this.toggleAll());
 	}
@@ -276,8 +276,7 @@ export class TagAlongView extends ItemView implements HoverParent {
 			return;
 		}
 		const noteEl = this.renderer.noteRowAt(target);
-		const path = noteEl?.dataset.path;
-		const file = path ? this.app.vault.getFileByPath(path) : null;
+		const file = fileAt(this.app, noteEl);
 		if (!noteEl || !file) return;
 		evt.preventDefault();
 		this.input.onNoteClick(evt, noteEl, file);
@@ -288,8 +287,7 @@ export class TagAlongView extends ItemView implements HoverParent {
 		// A name being edited keeps the menu for cutting and pasting.
 		if (this.rename.contains(target)) return;
 		const noteEl = this.renderer.noteRowAt(target);
-		const path = noteEl?.dataset.path;
-		const file = path ? this.app.vault.getFileByPath(path) : null;
+		const file = fileAt(this.app, noteEl);
 		if (noteEl && file) {
 			evt.preventDefault();
 			const selection = this.input.selectionFor(file.path);

@@ -1,7 +1,7 @@
 import { type App, Keymap, type Scope, type TFile } from 'obsidian';
 import { type FocusKey, moveFocus } from '../core/keyboard';
 import { rangeBetween } from '../core/select';
-import type { FolderRow, TreeRenderer } from './tree-renderer';
+import { fileAt, type FolderRow, type TreeRenderer } from './tree-renderer';
 
 export interface TreeInputHost {
 	readonly app: App;
@@ -176,7 +176,6 @@ export class TreeInput {
 	}
 
 	private focusedFile(): TFile | null {
-		const path = this.focusedRow()?.dataset.path;
-		return path ? this.host.app.vault.getFileByPath(path) : null;
+		return fileAt(this.host.app, this.focusedRow());
 	}
 }

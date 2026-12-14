@@ -65,6 +65,11 @@ export type SettingsPatch = Partial<Record<keyof TagAlongSettings, unknown>>;
 /** A patch, or a function that builds one from the settings at the moment the change is saved. */
 export type SettingsChange = SettingsPatch | ((current: TagAlongSettings) => SettingsPatch);
 
+/** Turns a setting that is on or off the other way, as the toolbar buttons and their commands do. */
+export function toggle(key: 'compactFolders' | 'filterFolders'): SettingsChange {
+	return (current) => ({ [key]: !current[key] });
+}
+
 export function applySettingsChange(current: TagAlongSettings, change: SettingsChange): TagAlongSettings {
 	const patch = typeof change === 'function' ? change(current) : change;
 	return migrateSettings({ ...current, ...patch });

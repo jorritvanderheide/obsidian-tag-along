@@ -10,6 +10,7 @@ import {
 	migrateSettings,
 	type SettingsChange,
 	type TagAlongSettings,
+	toggle,
 } from './settings';
 import { TagAlongSettingTab } from './ui/settings-tab';
 import { registerTagClicks } from './tag-clicks';
@@ -74,12 +75,12 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 		this.addCommand({
 			id: 'toggle-compact-folders',
 			name: 'Toggle compact folders',
-			callback: () => void this.updateSettings((s) => ({ compactFolders: !s.compactFolders })),
+			callback: () => void this.updateSettings(toggle('compactFolders')),
 		});
 		this.addCommand({
 			id: 'toggle-filter-folders',
 			name: 'Toggle filter folders',
-			callback: () => void this.updateSettings((s) => ({ filterFolders: !s.filterFolders })),
+			callback: () => void this.updateSettings(toggle('filterFolders')),
 		});
 
 		this.registerEvent(
