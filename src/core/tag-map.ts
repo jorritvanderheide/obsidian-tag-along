@@ -33,7 +33,7 @@ export class TagMap {
 		private readonly options: TagMapOptions,
 	) {
 		this.moved = [...options.topLevelFolders].sort((a, b) => b.split('/').length - a.split('/').length);
-		for (const tag of this.moved) push(this.movedByName, lastSegment(tag), tag);
+		for (const tag of this.moved) addOnce(this.movedByName, lastSegment(tag), tag);
 		this.exclusive = this.shownTags(options.exclusiveFolders);
 		for (const note of notes) this.tags.set(note, this.map(note.tags));
 	}
@@ -165,8 +165,9 @@ function withoutParent(tag: string, moved: string): string {
 		.join('/');
 }
 
-function push(map: Map<string, string[]>, key: string, value: string): void {
+/** Adds `value` to the list under `key`, unless it was the last one added. */
+export function addOnce<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 	const list = map.get(key);
-	if (list) list.push(value);
-	else map.set(key, [value]);
+	if (!list) map.set(key, [value]);
+	else if (list[list.length - 1] !== value) list.push(value);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TagMap, type TagMapOptions } from '../src/core/tag-map';
+import { addOnce, TagMap, type TagMapOptions } from '../src/core/tag-map';
 import type { NoteEntry } from '../src/core/tags';
 
 function note(name: string, ...tags: string[]): NoteEntry {
@@ -123,5 +123,13 @@ describe('TagMap', () => {
 			expect(m.hiddenChoices(['qux', 'foo', 'foo/bar'])).toEqual(['bar', 'foo', 'foo/bar', 'qux']);
 			expect(m.hiddenChoices(['bar', 'foo'])).toEqual(['bar', 'foo']);
 		});
+	});
+});
+
+describe('addOnce', () => {
+	it('adds a value to the list under its key, unless it was the last one added', () => {
+		const lists = new Map<string, string[]>();
+		for (const [key, value] of [['a', 'x'], ['a', 'x'], ['a', 'y'], ['b', 'x'], ['a', 'x']] as const) addOnce(lists, key, value);
+		expect(Object.fromEntries(lists)).toEqual({ a: ['x', 'y', 'x'], b: ['x'] });
 	});
 });

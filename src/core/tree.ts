@@ -1,5 +1,5 @@
 import { compareFolders, compareNotes, type FolderSort, type NoteSort } from './sort';
-import { TagMap, type TagMapOptions } from './tag-map';
+import { addOnce, TagMap, type TagMapOptions } from './tag-map';
 import { isTagOrChild, lastSegment, namespaceOf, type NoteEntry } from './tags';
 
 export interface TreeOptions extends TagMapOptions {
@@ -443,11 +443,4 @@ function newestMtime(notes: NoteEntry[]): number {
 	let newest = 0;
 	for (const note of notes) if (note.mtime > newest) newest = note.mtime;
 	return newest;
-}
-
-/** Adds `note` to the list under `key`, unless it was the last one added. */
-function addOnce(map: Map<string, NoteEntry[]>, key: string, note: NoteEntry): void {
-	const list = map.get(key);
-	if (!list) map.set(key, [note]);
-	else if (list[list.length - 1] !== note) list.push(note);
 }
