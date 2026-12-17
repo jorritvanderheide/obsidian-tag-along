@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySettingsChange, DEFAULT_SETTINGS, migrateSettings, SETTINGS_VERSION, toggle } from '../src/settings';
+import { applySettingsChange, DEFAULT_SETTINGS, groupName, migrateSettings, SETTINGS_VERSION, toggle } from '../src/settings';
 
 describe('migrateSettings', () => {
 	it('returns defaults when nothing is stored', () => {
@@ -198,17 +198,18 @@ describe('settings saved by released versions', () => {
 			flatFolders: [],
 			folderOrderEnd: [],
 			folderIcons: { coding: 'code' },
+			folderGroups: [],
 			includedFolders: ['Notes', 'Journal'],
 			excludedFolders: ['Templates', 'Archive'],
 		});
 	});
 
 	it('keeps 2.0.0 settings, with the settings added since empty', () => {
-		expect(migrateSettings(v2_0_0)).toEqual({ ...v2_0_0, filterOnlyFolders: [], exclusiveFolders: [] });
+		expect(migrateSettings(v2_0_0)).toEqual({ ...v2_0_0, filterOnlyFolders: [], exclusiveFolders: [], folderGroups: [] });
 	});
 
 	it('keeps 2.5.1 settings as they are', () => {
-		expect(migrateSettings(v2_5_1)).toEqual(v2_5_1);
+		expect(migrateSettings(v2_5_1)).toEqual({ ...v2_5_1, folderGroups: [] });
 	});
 });
 
@@ -231,5 +232,29 @@ describe('toggle', () => {
 		expect(on.filterFolders).toBe(!DEFAULT_SETTINGS.filterFolders);
 		expect(applySettingsChange(on, toggle('filterFolders'))).toEqual(DEFAULT_SETTINGS);
 		expect(applySettingsChange(DEFAULT_SETTINGS, toggle('compactFolders')).compactFolders).toBe(!DEFAULT_SETTINGS.compactFolders);
+	});
+});
+
+describe('folder groups in the settings', () => {
+	it('keeps a group\'s name as typed and its tags as tags', () => {
+		expect(migrateSettings({ version: SETTINGS_VERSION, folderGroups: [{ name: ' Filed ', tags: ['#Source', 'type/'] }] }).folderGroups).toEqual([
+			{ name: 'Filed', tags: ['source', 'type'] },
+		]);
+	});
+
+	it('drops what isn\'t a group, a second group of the same name, and a tag already in a group', () => {
+		const stored = [
+			'filed',
+			{ name: 'Filed', tags: ['source'] },
+			{ name: 'filed', tags: ['type'] },
+			{ name: 'Other', tags: ['source'] },
+			{ name: 'Empty', tags: [] },
+			{ tags: ['x'] },
+		];
+		expect(migrateSettings({ version: SETTINGS_VERSION, folderGroups: stored }).folderGroups).toEqual([{ name: 'Filed', tags: ['source'] }]);
+	});
+
+	it('makes a typed name usable: no # in front, and a slash becomes a dash', () => {
+		expect(groupName('  #a/b ')).toBe('a-b');
 	});
 });

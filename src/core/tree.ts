@@ -141,8 +141,9 @@ export class TagTree {
 		const byNamespace = new Map<string, string>();
 		for (let current: FolderNode | undefined = node; current; current = current.parent) {
 			const tag = current.chain[current.chain.length - 1];
-			if (current.kind !== 'folder' || tag === undefined) continue;
-			const namespace = namespaceOf(tag);
+			// A group is no tag of any note, so it leads to none.
+			if (current.kind !== 'folder' || tag === undefined || this.tags.isGroup(tag)) continue;
+			const namespace = this.tags.filterKeyOf(tag);
 			if (!byNamespace.has(namespace)) byNamespace.set(namespace, this.writtenTag(tag, current.notes));
 		}
 		return [...byNamespace.values()].reverse();
@@ -220,13 +221,32 @@ export class TagTree {
 	 * Undefined for a top-level folder, and for one that merges several tags.
 	 */
 	movableTag(node: FolderNode): string | undefined {
-		if (node.isTopLevel) return undefined;
+		// A group's member is top-level already, only shown inside the group.
+		if (node.isTopLevel || this.tags.isGroupMember(node.chain[node.chain.length - 1] ?? '')) return undefined;
 		return this.tags.originalTag(node.chain[node.chain.length - 1] ?? '') || undefined;
 	}
 
 	/** True for a top-level folder that can show up only as a filter. Folders moved to the top level are never filters. */
 	canBeFilterOnly(node: FolderNode): boolean {
-		return node.isTopLevel && !this.tags.isMoved(node.chain[0] ?? '');
+		const tag = node.chain[0] ?? '';
+		return node.isTopLevel && !this.tags.isMoved(tag) && !this.tags.isGroup(tag);
+	}
+
+	/** True for a group folder. */
+	isGroup(node: FolderNode): boolean {
+		return node.isTopLevel && this.tags.isGroup(node.chain[0] ?? '');
+	}
+
+	/** The tag that makes a folder a member of a group, as written in notes, or undefined when it isn't one. */
+	groupMemberTag(node: FolderNode): string | undefined {
+		const tag = node.chain.find((t) => this.tags.isGroupMember(t));
+		return tag === undefined ? undefined : (this.tags.originalTag(tag) ?? undefined);
+	}
+
+	/** The tag a top-level folder can join a group by, as written in notes, or undefined for a group. */
+	groupableTag(node: FolderNode): string | undefined {
+		if (!node.isTopLevel || this.isGroup(node)) return undefined;
+		return this.levelTag(node);
 	}
 
 	/** The folders to open to reach the folder of `tag` (as written in a note), or undefined when it is not shown. */
@@ -298,7 +318,7 @@ export class TagTree {
 			folders: this.orderByHand(
 				this.sortFolders(
 					groups.folders.map((group) =>
-						this.createNode('folder', group.tag, group.notes, node.namespaces, node),
+						this.createNode('folder', group.tag, group.notes, this.withNamespace(node.namespaces, group.tag), node),
 					),
 				),
 			),
@@ -426,8 +446,10 @@ export class TagTree {
 		const filters = new Map<string, { notes: NoteEntry[]; tagCounts: Map<string, number> }>();
 		for (const note of notes) {
 			for (const noteTag of this.tagsOf(note)) {
-				const namespace = namespaceOf(noteTag);
-				if (namespaces.includes(namespace) || this.tags.isMoved(namespace)) continue;
+				const namespace = this.tags.filterKeyOf(noteTag);
+				// A group's key is `group/member`; the member is what may have been moved.
+				const member = namespace.includes('/') ? lastSegment(namespace) : namespace;
+				if (namespaces.includes(namespace) || this.tags.isMoved(member)) continue;
 				let filter = filters.get(namespace);
 				if (!filter) filters.set(namespace, (filter = { notes: [], tagCounts: new Map() }));
 				filter.tagCounts.set(noteTag, (filter.tagCounts.get(noteTag) ?? 0) + 1);
@@ -438,6 +460,15 @@ export class TagTree {
 		return [...filters]
 			.filter(([, f]) => f.notes.length > 1 && [...f.tagCounts.values()].some((count) => count < notes.length))
 			.map(([namespace, f]) => ({ tag: namespace, notes: f.notes }));
+	}
+
+	/**
+	 * The namespaces visited once inside `tag`: for a folder in a group that is the group and the
+	 * member, which its parent, the group, didn't add yet. Any other folder adds nothing new.
+	 */
+	private withNamespace(namespaces: string[], tag: string): string[] {
+		const key = this.tags.filterKeyOf(tag);
+		return namespaces.includes(key) ? namespaces : [...namespaces, key];
 	}
 
 	private tagsOf(note: NoteEntry): string[] {

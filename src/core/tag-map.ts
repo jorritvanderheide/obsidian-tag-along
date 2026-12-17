@@ -10,12 +10,27 @@ export interface TagMapOptions {
 	topLevelFolders: string[];
 	/** Tags that, with their sub-tags, keep their notes to themselves: those notes get no other folder. */
 	exclusiveFolders: string[];
+	/**
+	 * Groups of top-level folders shown inside a folder of their own: with `source` in the group
+	 * "Filed", `source/own` is shown as `Filed/source/own`. Members are tags as written in notes, so
+	 * a moved sub-tag is `foo/bar`.
+	 */
+	folderGroups?: readonly FolderGroup[];
+	/** Top-level tags shown only as filters. Never put in a group: they have no folder to put there. */
+	filterOnlyFolders?: readonly string[];
+}
+
+/** A folder of top-level folders. `name` is shown as typed; `tags` are its members, as written in notes. */
+export interface FolderGroup {
+	name: string;
+	tags: string[];
 }
 
 /**
  * Decides which tags each note has in the tree: tags below a sub-tag moved to the top level are
- * rewritten as if they had no parent, hidden folders are dropped, and a note in an exclusive folder
- * keeps only the tags of that folder. Also maps tree folders back to the tags they came from.
+ * rewritten as if they had no parent, tags in a folder group get the group as their parent, hidden
+ * folders are dropped, and a note in an exclusive folder keeps only the tags of that folder. Also
+ * maps tree folders back to the tags they came from.
  */
 export class TagMap {
 	private readonly tags = new Map<NoteEntry, { shown: string[]; lower: string[] }>();
@@ -27,6 +42,10 @@ export class TagMap {
 	private readonly movedByName = new Map<string, string[]>();
 	/** Exclusive folders, as their tags are shown in the tree. */
 	private readonly exclusive: string[];
+	/** The group each top-level folder is in, by the name the folder is shown with. */
+	private readonly groupOf = new Map<string, string>();
+	/** Each group's name as typed, by its lower-case key. */
+	private readonly groupNames = new Map<string, string>();
 
 	constructor(
 		notes: NoteEntry[],
@@ -34,6 +53,7 @@ export class TagMap {
 	) {
 		this.moved = [...options.topLevelFolders].sort((a, b) => b.split('/').length - a.split('/').length);
 		for (const tag of this.moved) addOnce(this.movedByName, lastSegment(tag), tag);
+		this.addGroups(options.folderGroups ?? [], options.filterOnlyFolders ?? []);
 		this.exclusive = this.shownTags(options.exclusiveFolders);
 		for (const note of notes) this.tags.set(note, this.map(note.tags));
 	}
@@ -48,8 +68,49 @@ export class TagMap {
 		return this.tags.get(note)?.lower ?? [];
 	}
 
-	/** The tag a folder stands for, or null when it merges a moved tag with a namespace of the same name. */
+	/**
+	 * The tag a folder stands for, or null when it stands for none: a group, a folder in a group that
+	 * merged with a tag of the group's name, or a moved tag merged with a namespace of the same name.
+	 */
 	originalTag(tag: string): string | null {
+		const group = namespaceOf(tag);
+		if (!this.groupNames.has(group)) return this.ungroupedOriginal(tag);
+		if (tag === group || this.plainNamespaces.has(group)) return null;
+		return this.ungroupedOriginal(tag.slice(group.length + 1));
+	}
+
+	/** Whether a top-level folder is a group. */
+	isGroup(tag: string): boolean {
+		return this.groupNames.has(tag);
+	}
+
+	/** Whether a folder is one of a group's members, directly inside it. */
+	isGroupMember(tag: string): boolean {
+		const slash = tag.indexOf('/');
+		return slash !== -1 && tag.indexOf('/', slash + 1) === -1 && this.groupNames.has(tag.slice(0, slash));
+	}
+
+	/**
+	 * The name a group's tags are filtered by: the group and the member, like `filed/type`. Any other
+	 * tag goes by its top-level name, as before. Filter folders inside a member offer the group's other
+	 * members, which the group's own name would hide.
+	 */
+	filterKeyOf(tag: string): string {
+		if (this.groupNames.size === 0) return namespaceOf(tag);
+		const slash = tag.indexOf('/');
+		const namespace = slash === -1 ? tag : tag.slice(0, slash);
+		if (slash === -1 || !this.groupNames.has(namespace)) return namespace;
+		const end = tag.indexOf('/', slash + 1);
+		return end === -1 ? tag : tag.slice(0, end);
+	}
+
+	/** The group's name as typed, for a group key (lower-case). */
+	groupName(tag: string): string | undefined {
+		return this.groupNames.get(tag);
+	}
+
+	/** `originalTag` for a tag shown outside any group. */
+	private ungroupedOriginal(tag: string): string | null {
 		const namespace = namespaceOf(tag);
 		const sources = this.movedFrom(namespace);
 		if (sources.length === 0) return tag;
@@ -62,7 +123,9 @@ export class TagMap {
 		const original = normalizeTag(tag);
 		const moved = this.movedTagOf(original);
 		const shown = moved ? withoutParent(original, moved) : original;
-		return this.isHidden(original, shown, moved) ? undefined : shown;
+		const group = this.groupOf.get(namespaceOf(shown));
+		const grouped = group === undefined ? shown : `${group}/${shown}`;
+		return this.isHidden(original, shown, moved) || this.isHiddenGroup(grouped) ? undefined : grouped;
 	}
 
 	/**
@@ -100,14 +163,40 @@ export class TagMap {
 		return this.movedByName.has(namespace);
 	}
 
-	/** The tags offered as filter-only: top-level ones, apart from folders that sub-tags were moved into. */
+	/**
+	 * The tags offered as filter-only: top-level ones, apart from folders that sub-tags were moved into
+	 * and folders in a group, which would leave the group.
+	 */
 	filterOnlyChoices(tags: readonly string[]): string[] {
-		return tags.filter((tag) => !tag.includes('/') && !this.isMoved(tag));
+		return tags.filter((tag) => !tag.includes('/') && !this.isMoved(tag) && !this.groupOf.has(tag));
 	}
 
-	/** The tags offered for hiding: these, and the folders sub-tags were moved into, by the name they get. Sorted. */
+	/** The tags offered for hiding: these, the folders sub-tags were moved into by the name they get, and groups. Sorted. */
 	hiddenChoices(tags: readonly string[]): string[] {
-		return [...new Set([...tags, ...this.movedByName.keys()])].sort();
+		return [...new Set([...tags, ...this.movedByName.keys(), ...this.groupNames.keys()])].sort();
+	}
+
+	/**
+	 * Reads the groups: each member under the name its folder is shown with, in the first group that
+	 * has it. A member that is filter-only, or that is a group's own name, stays where it is, and a
+	 * group without members is no group.
+	 */
+	private addGroups(groups: readonly FolderGroup[], filterOnly: readonly string[]): void {
+		for (const group of groups) {
+			const key = normalizeTag(group.name);
+			// Named after a folder already in a group, it would put one group inside another.
+			if (key === '' || key.includes('/') || this.groupNames.has(key) || this.groupOf.has(key)) continue;
+			let members = 0;
+			for (const member of group.tags) {
+				const original = normalizeTag(member);
+				const moved = this.movedTagOf(original);
+				const name = namespaceOf(moved ? withoutParent(original, moved) : original);
+				if (name === key || filterOnly.includes(name) || this.groupOf.has(name) || this.groupNames.has(name)) continue;
+				this.groupOf.set(name, key);
+				members++;
+			}
+			if (members > 0) this.groupNames.set(key, group.name.trim());
+		}
 	}
 
 	private map(noteTags: string[]): { shown: string[]; lower: string[] } {
@@ -123,11 +212,16 @@ export class TagMap {
 		for (const tag of noteTags) {
 			const original = tag.toLowerCase();
 			const moved = this.movedTagOf(original);
-			const effective = moved ? withoutParent(tag, moved) : tag;
-			const effectiveLower = moved ? withoutParent(original, moved) : original;
-			if (this.isHidden(original, effectiveLower, moved)) continue;
+			const ungrouped = moved ? withoutParent(tag, moved) : tag;
+			const ungroupedLower = moved ? withoutParent(original, moved) : original;
+			if (this.isHidden(original, ungroupedLower, moved)) continue;
+			// A folder in a group gets the group as its parent, after moving and before the rest.
+			const group = this.groupOf.size === 0 ? undefined : this.groupOf.get(namespaceOf(ungroupedLower));
+			const effective = group === undefined ? ungrouped : `${this.groupNames.get(group) ?? group}/${ungrouped}`;
+			const effectiveLower = group === undefined ? ungroupedLower : `${group}/${ungroupedLower}`;
+			if (group !== undefined && this.isHiddenGroup(effectiveLower)) continue;
 			if (exclusiveOnly && !this.isExclusive(effectiveLower)) continue;
-			if (!moved) this.plainNamespaces.add(namespaceOf(original));
+			if (!moved && group === undefined) this.plainNamespaces.add(namespaceOf(original));
 			// Two tags can end up the same, e.g. `foo/bar` moved next to a plain `bar`; keep the first.
 			if (lower.includes(effectiveLower)) continue;
 			shown.push(effective);
@@ -145,6 +239,12 @@ export class TagMap {
 			(hidden) =>
 				isTagOrChild(effective, hidden) || (isTagOrChild(original, hidden) && !moved?.startsWith(hidden + '/')),
 		);
+	}
+
+	/** Whether a tag shown in a group is hidden by hiding the group, or the member by its name in the group. */
+	private isHiddenGroup(shown: string): boolean {
+		if (!this.groupNames.has(namespaceOf(shown))) return false;
+		return this.options.hiddenFolders.some((hidden) => isTagOrChild(shown, hidden));
 	}
 
 	/** Whether a tag as shown in the tree is in an exclusive folder. */

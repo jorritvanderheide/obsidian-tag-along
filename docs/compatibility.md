@@ -24,6 +24,10 @@ the upgrades are in `src/settings.ts`, described in [Settings](settings.md).
   that, or how tags are normalised, changes what every stored folder setting
   points at, so it needs a step too. See
   [Tags are stored as written in notes](settings.md#tags-are-stored-as-written-in-notes).
+- **A folder group is stored by its name,** as typed in `folderGroups` and in
+  lower case wherever it stands as a folder (order, pinned, flat, exclusive,
+  hidden, icons). Changing either, or the rule that a group's tags come after
+  moving and before hiding, changes the tree people built with groups.
 - **Sort orders are stored by name,** such as `name-asc`. Renaming or removing
   one needs a step too; adding one doesn't. A release reads a sort it doesn't
   know as the default.

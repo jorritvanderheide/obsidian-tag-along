@@ -1,5 +1,6 @@
 import { trimSlashes } from './core/paths';
 import { FOLDER_SORTS, type FolderSort, NOTE_SORTS, type NoteSort } from './core/sort';
+import type { FolderGroup } from './core/tag-map';
 import { lastSegment, namespaceOf, normalizeTag } from './core/tags';
 
 /** Bump when stored settings change shape, and add a step to `upgrades`. */
@@ -30,6 +31,11 @@ export interface TagAlongSettings {
 	folderOrderEnd: string[];
 	/** Icon ids by tag, as written in notes. */
 	folderIcons: Record<string, string>;
+	/**
+	 * Top-level folders shown together inside a folder of their own, a group. Members are tags as
+	 * written in notes; the group's name works as a folder in the other folder settings.
+	 */
+	folderGroups: FolderGroup[];
 	includedFolders: string[];
 	excludedFolders: string[];
 	excludedTags: string[];
@@ -53,6 +59,7 @@ export const DEFAULT_SETTINGS: TagAlongSettings = {
 	folderOrder: [],
 	folderOrderEnd: [],
 	folderIcons: {},
+	folderGroups: [],
 	includedFolders: [],
 	excludedFolders: [],
 	excludedTags: [],
@@ -114,6 +121,7 @@ export function migrateSettings(data: unknown): TagAlongSettings {
 		// A folder is kept first or kept last, never both.
 		folderOrderEnd: tags(source.folderOrderEnd).filter((tag) => !folderOrder.includes(tag)),
 		folderIcons: icons(source.folderIcons),
+		folderGroups: groups(source.folderGroups),
 		includedFolders: folders(source.includedFolders),
 		excludedFolders: folders(source.excludedFolders),
 		excludedTags: tags(source.excludedTags),
@@ -230,6 +238,35 @@ function subTags(value: unknown): string[] {
 /** Filter folders go by top-level tag, so only those can be filter-only. */
 function topLevelTags(value: unknown): string[] {
 	return tags(value).filter((tag) => !tag.includes('/'));
+}
+
+/**
+ * Folder groups as stored: a name, and the tags in it. The name is kept as typed, without a `#` or
+ * slashes, which would make it a path; a group named like an earlier one is dropped. A tag is in one
+ * group at most, the first, and a group left without tags is dropped.
+ */
+export function groups(value: unknown): FolderGroup[] {
+	if (!Array.isArray(value)) return [];
+	const result: FolderGroup[] = [];
+	const names = new Set<string>();
+	const taken = new Set<string>();
+	for (const entry of value) {
+		if (!isRecord(entry) || typeof entry.name !== 'string') continue;
+		const name = groupName(entry.name);
+		const key = name.toLowerCase();
+		if (name === '' || names.has(key)) continue;
+		const members = tags(entry.tags).filter((tag) => !taken.has(tag));
+		if (members.length === 0) continue;
+		names.add(key);
+		for (const tag of members) taken.add(tag);
+		result.push({ name, tags: members });
+	}
+	return result;
+}
+
+/** A group's name as typed into a setting or a prompt: no `#` in front, and a slash becomes a dash. */
+export function groupName(typed: string): string {
+	return typed.trim().replace(/^#+/, '').replace(/\//g, '-').trim();
 }
 
 function icons(value: unknown): Record<string, string> {

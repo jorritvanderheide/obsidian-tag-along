@@ -132,4 +132,86 @@ describe('addOnce', () => {
 		for (const [key, value] of [['a', 'x'], ['a', 'x'], ['a', 'y'], ['b', 'x'], ['a', 'x']] as const) addOnce(lists, key, value);
 		expect(Object.fromEntries(lists)).toEqual({ a: ['x', 'y', 'x'], b: ['x'] });
 	});
+
+	describe('folder groups', () => {
+		const groups = [{ name: 'Filed', tags: ['source', 'type'] }];
+		const a = note('A', 'source/own', 'type/record', 'domain/phd');
+
+		it('shows the tags of a group\'s folders inside the group, under the name as typed', () => {
+			expect(map([a], { folderGroups: groups }).tagsOf(a)).toEqual(['Filed/source/own', 'Filed/type/record', 'domain/phd']);
+			expect(map([a], { folderGroups: groups }).lowerTagsOf(a)).toEqual(['filed/source/own', 'filed/type/record', 'domain/phd']);
+		});
+
+		it('maps a folder in a group back to the tag it comes from, and the group to none', () => {
+			const m = map([a], { folderGroups: groups });
+			expect(m.originalTag('filed/source/own')).toBe('source/own');
+			expect(m.originalTag('filed/source')).toBe('source');
+			expect(m.originalTag('filed')).toBeNull();
+			expect(m.shownTag('source/own')).toBe('filed/source/own');
+			expect(m.shownTag('filed')).toBe('filed');
+		});
+
+		// Folder settings store tags as written, so a folder keeps them in a group.
+		it('translates folder settings to where the folders are shown', () => {
+			expect(map([a], { folderGroups: groups }).shownTags(['source', 'filed', 'domain'])).toEqual(['filed/source', 'filed', 'domain']);
+		});
+
+		it('puts a sub-tag moved to the top level in a group by the name it is shown with', () => {
+			const b = note('B', 'project/reading/x');
+			const m = map([b], { topLevelFolders: ['project/reading'], folderGroups: [{ name: 'Filed', tags: ['project/reading'] }] });
+			expect(m.tagsOf(b)).toEqual(['Filed/reading/x']);
+			expect(m.originalTag('filed/reading/x')).toBe('project/reading/x');
+		});
+
+		it('hides a group, or one of its folders, like any folder', () => {
+			expect(map([a], { folderGroups: groups, hiddenFolders: ['filed'] }).tagsOf(a)).toEqual(['domain/phd']);
+			expect(map([a], { folderGroups: groups, hiddenFolders: ['source'] }).tagsOf(a)).toEqual(['Filed/type/record', 'domain/phd']);
+		});
+
+		it('keeps notes in an exclusive group, or an exclusive folder in one', () => {
+			expect(map([a], { folderGroups: groups, exclusiveFolders: ['filed'] }).tagsOf(a)).toEqual(['Filed/source/own', 'Filed/type/record']);
+			expect(map([a], { folderGroups: groups, exclusiveFolders: ['type'] }).tagsOf(a)).toEqual(['Filed/type/record']);
+		});
+
+		it('leaves a filter-only tag out of a group, since it has no folder to put there', () => {
+			expect(map([a], { folderGroups: groups, filterOnlyFolders: ['type'] }).tagsOf(a)).toEqual(['Filed/source/own', 'type/record', 'domain/phd']);
+		});
+
+		// A tag of the group's own name merges with the group, so the merged folders stand for no single tag.
+		it('merges with a tag of the group\'s name', () => {
+			const b = note('B', 'filed/old');
+			const m = map([a, b], { folderGroups: groups });
+			expect(m.tagsOf(b)).toEqual(['filed/old']);
+			expect(m.originalTag('filed/source/own')).toBeNull();
+		});
+
+		it('ignores a group without a usable name or members, and puts a folder in its first group only', () => {
+			const m = map([a], {
+				folderGroups: [
+					{ name: '', tags: ['domain'] },
+					{ name: 'Filed', tags: ['source'] },
+					{ name: 'Other', tags: ['source', 'type'] },
+					{ name: 'Empty', tags: [] },
+				],
+			});
+			expect(m.tagsOf(a)).toEqual(['Filed/source/own', 'Other/type/record', 'domain/phd']);
+			expect(m.isGroup('empty')).toBe(false);
+		});
+
+		it('filters a group\'s tags by the group and the member', () => {
+			const m = map([a], { folderGroups: groups });
+			expect(m.filterKeyOf('filed/type/record')).toBe('filed/type');
+			expect(m.filterKeyOf('filed/type')).toBe('filed/type');
+			expect(m.filterKeyOf('domain/phd')).toBe('domain');
+			expect(m.isGroupMember('filed/type')).toBe(true);
+			expect(m.isGroupMember('filed/type/record')).toBe(false);
+		});
+
+		it('offers a group for hiding, and not its folders as filter-only', () => {
+			const m = map([a], { folderGroups: groups });
+			expect(m.hiddenChoices(['domain', 'source', 'type'])).toContain('filed');
+			expect(m.filterOnlyChoices(['domain', 'source', 'type'])).toEqual(['domain']);
+		});
+	});
+
 });

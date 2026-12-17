@@ -16,14 +16,19 @@ tab and menus through `applySettingsChange`. That function:
 - keeps only sub-tags in **Top-level folders** and only top-level tags in
   **Filter-only folders**,
 - makes sure a folder is never both first in **Folder order** and pinned to the
-  bottom.
+  bottom,
+- keeps **Folder groups** usable (`groups`): a name as typed without a `#` or
+  slashes, no two groups of one name, a tag in one group at most, and no group
+  without tags.
 
 So the UI can pass raw input, and nothing else needs to check it.
 
 ## Tags are stored as written in notes
 
 Folder settings (order, pinned, flat, exclusive, icons) store the tag *as
-written in notes*, not as it is shown in the tree. A sub-tag moved to the top
+written in notes*, not as it is shown in the tree. A group, which is no tag,
+is stored under its name in lower case, and renaming or removing a group
+(`core/groups.ts`) renames or drops those entries with it. A sub-tag moved to the top
 level is stored as `foo/bar`, not `bar`. `TagMap.shownTags` translates them when
 the tree is built. See [Tree model](tree-model.md#3-moved-hidden-and-exclusive-tags).
 

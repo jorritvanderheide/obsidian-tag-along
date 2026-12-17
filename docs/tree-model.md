@@ -38,6 +38,18 @@ A note's tags come from Obsidian's `getAllTags`, so tags in the body and in the
   sub-tag that was moved out of it.
 - **Exclusive folders.** When any of a note's tags is in an exclusive folder,
   the note keeps only its exclusive tags and loses the rest.
+- **Folder groups.** A top-level folder in a group gets the group as its
+  parent: with `source` in the group `Filed`, `source/own` becomes
+  `Filed/source/own`. This comes after moving, so a moved sub-tag joins a group
+  under the name it is shown with, and before hiding and exclusive folders,
+  which can name the group or a member. The group's name is shown as typed and
+  works as a folder in the other folder settings. A filter-only tag is never
+  grouped, a group is never inside a group, and a folder is in its first group
+  only. A real tag with the group's name merges with the group, and then
+  `originalTag` gives null for the merged folders, as for a moved tag merged
+  with a namespace of its name. The group itself stands for no tag:
+  `originalTag` gives null, `pathTags` skips it, and it can't be moved or made
+  filter-only.
 - Two tags that end up the same, such as `foo/bar` moved next to a plain `bar`,
   are kept once.
 
@@ -90,6 +102,11 @@ A filter is only offered when it leaves a real choice:
 
 Namespaces that a sub-tag was moved into aren't offered as filters. Filter
 folders are never flattened, pinned or ordered by hand, and they can be chained.
+
+Inside a group, a tag's namespace is the group and the member, like
+`filed/type` (`TagMap.filterKeyOf`), and a folder in a group adds that to its
+`namespaces`. Going by the group alone would hide the group's other members as
+filters inside any one of them.
 
 ## 9. Order
 

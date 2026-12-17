@@ -650,3 +650,65 @@ describe('TagTree', () => {
 		});
 	});
 });
+
+describe('folder groups', () => {
+	const groups = [{ name: 'Filed', tags: ['source', 'type'] }];
+	const a = note('A', 'source/own', 'type/record');
+	const b = note('B', 'source/article', 'type/record');
+	const c = note('C', 'source/own', 'type/living');
+
+	it('shows a group as one top-level folder holding its folders, counting each note once', () => {
+		const t = tree([a, b, c], { folderGroups: groups });
+		const [group] = t.root().folders;
+		expect(t.root().folders.map((n) => n.label)).toEqual(['Filed']);
+		expect(group?.notes).toHaveLength(3);
+		expect(outline(t, t.root(), 2)).toEqual(['Filed/', '  source/', '  type/']);
+	});
+
+	// Inside a group the other members are still offered as filters.
+	it('offers the group\'s other folders as filter folders, not its own', () => {
+		const t = tree([a, b, c], { folderGroups: groups, filterFolders: true });
+		const [group] = t.root().folders;
+		const source = group && t.children(group).folders[0];
+		const own = source && t.children(source).folders.find((n) => n.label === 'own');
+		expect(own && t.children(own).filters.map((n) => n.label)).toEqual(['type']);
+	});
+
+	it('orders a group and its folders by hand like any folder', () => {
+		const d = note('D', 'domain/phd');
+		expect(tree([a, d], { folderGroups: groups, folderOrder: ['filed'] }).root().folders.map((n) => n.label)).toEqual(['Filed', 'domain']);
+		const t = tree([a], { folderGroups: groups, folderOrder: ['type'] });
+		const [group] = t.root().folders;
+		expect(group && t.children(group).folders.map((n) => n.label)).toEqual(['type', 'source']);
+	});
+
+	it('leads to the tags of a folder in a group, never to the group', () => {
+		const t = tree([a], { folderGroups: groups });
+		const [group] = t.root().folders;
+		const source = group && t.children(group).folders[0];
+		const own = source && t.children(source).folders[0];
+		expect(group && t.pathTags(group)).toEqual([]);
+		expect(own && t.pathTags(own)).toEqual(['source/own']);
+		expect(own && t.levelTag(own)).toBe('source/own');
+		expect(group && t.levelTag(group)).toBe('filed');
+	});
+
+	it('offers no moving or filter-only for a group or its folders, and says which tag joins or leaves', () => {
+		const d = note('D', 'domain/phd');
+		const t = tree([a, d], { folderGroups: groups });
+		const group = t.root().folders.find((n) => n.label === 'Filed');
+		const domain = t.root().folders.find((n) => n.label === 'domain');
+		const source = group && t.children(group).folders[0];
+		expect(group && t.isGroup(group)).toBe(true);
+		expect(group && t.canBeFilterOnly(group)).toBe(false);
+		expect(source && t.movableTag(source)).toBeUndefined();
+		expect(source && t.groupMemberTag(source)).toBe('source');
+		expect(domain && t.groupableTag(domain)).toBe('domain');
+		expect(group && t.groupableTag(group)).toBeUndefined();
+	});
+
+	it('reveals a tag inside its group', () => {
+		const t = tree([a], { folderGroups: groups });
+		expect(t.pathToTag('source/own')?.map((n) => n.label)).toEqual(['Filed', 'source', 'own']);
+	});
+});

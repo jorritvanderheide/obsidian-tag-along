@@ -6,10 +6,12 @@ import {
 	type SettingDefinitionList,
 	type TFolder,
 } from 'obsidian';
+import { addToGroup, ungroup } from '../core/groups';
 import { TagMap } from '../core/tag-map';
 import { parentTags } from '../core/tags';
 import type TagAlongPlugin from '../main';
 import { ChoiceModal } from './choice-modal';
+import { GroupModal } from './group-modal';
 
 type FolderListKey = 'includedFolders' | 'excludedFolders';
 type TagListKey =
@@ -97,6 +99,38 @@ export class TagAlongSettingTab extends PluginSettingTab {
 								'Choose a sub-tag to move...',
 								'No folders moved to the top level.',
 							),
+						],
+					},
+					{
+						type: 'page',
+						name: 'Folder groups',
+						desc: 'Put top-level folders together in a folder of their own, like "source" and "type" in a folder "Filed". Your notes keep their tags; only the tree changes. A group works like any folder: you can drag it, pin it, give it an icon or hide it. Removing a group here puts its folders back at the top. You can also right-click a top-level folder and choose "Add to group".',
+						displayValue: () => countLabel(settings().folderGroups.length, 'group', 'groups'),
+						items: [
+							{
+								type: 'list',
+								emptyState: 'No groups yet. Right-click a top-level folder and choose "Add to group" to start one.',
+								addItem: {
+									name: 'Add a folder to a group',
+									action: () =>
+										this.pick(
+											tagMap().filterOnlyChoices(allTags()),
+											(tag) => `#${tag}`,
+											'Choose a top-level folder...',
+											(tag) =>
+												new GroupModal(this.app, settings().folderGroups.map((group) => group.name), (name) => {
+													void this.plugin.updateSettings((s) => ({ folderGroups: addToGroup(s.folderGroups, name, tag) }));
+												}).open(),
+										),
+								},
+								onDelete: (index) => {
+									const group = settings().folderGroups[index];
+									if (group) void this.plugin.updateSettings((s) => ungroup(s, group.name));
+								},
+								items: settings().folderGroups.map((group) => ({
+									name: `${group.name}: ${group.tags.map((tag) => `#${tag}`).join(', ')}`,
+								})),
+							},
 						],
 					},
 					{

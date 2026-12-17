@@ -3,6 +3,18 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
+## Unreleased
+
+- **Folder groups.** Put top-level folders together in a folder of their own:
+  right-click a top-level folder and choose **Add to group**, then pick a group
+  or type a name for a new one. With `source` and `type` in a group `Filed`,
+  the tree shows one `Filed` folder with both inside. Your notes keep their
+  tags. A group works like any folder: you can drag it, pin it, give it an
+  icon, flatten, hide or make it exclusive. Right-click it to rename it, which
+  keeps its settings, or to ungroup it. Inside a folder in a group, the group's
+  other folders are still offered as filter folders. The groups are listed
+  under Settings → Tag Along → **Folder groups**.
+
 ## 2.6.2
 
 - **Reveal current note** and **Reveal in Tag Along** now work for a note
