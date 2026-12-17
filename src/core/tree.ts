@@ -211,8 +211,13 @@ export class TagTree {
 		return node.isFlat || this.children(node).folders.length > 0;
 	}
 
-	/** The sub-tags moved into a top-level folder, which moving it back takes out of the settings. */
+	/**
+	 * The sub-tags moved into a top-level folder, which moving it back takes out of the settings. A
+	 * folder in a group is top-level too, only shown inside the group.
+	 */
 	movedInto(node: FolderNode): readonly string[] {
+		const member = node.chain.find((tag) => this.tags.isGroupMember(tag));
+		if (member !== undefined) return this.tags.movedFrom(lastSegment(member));
 		return node.isTopLevel ? this.tags.movedFrom(node.chain[0] ?? '') : [];
 	}
 
@@ -237,10 +242,10 @@ export class TagTree {
 		return node.isTopLevel && this.tags.isGroup(node.chain[0] ?? '');
 	}
 
-	/** The tag that makes a folder a member of a group, as written in notes, or undefined when it isn't one. */
+	/** The entry that makes a folder a member of a group, as stored, or undefined when it isn't one. */
 	groupMemberTag(node: FolderNode): string | undefined {
 		const tag = node.chain.find((t) => this.tags.isGroupMember(t));
-		return tag === undefined ? undefined : (this.tags.originalTag(tag) ?? undefined);
+		return tag === undefined ? undefined : this.tags.memberTag(tag);
 	}
 
 	/** The tag a top-level folder can join a group by, as written in notes, or undefined for a group. */

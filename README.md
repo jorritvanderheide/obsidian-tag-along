@@ -264,9 +264,12 @@ few of them meet on the same tag:
 - A group can't be filter-only, and a filter-only tag stays out of a group,
   since it has no folder to put there. A group can't hold another group, and a
   folder can be in one group at a time.
-- If you also have a tag with the group's name, like `#filed`, it joins the
-  group's folder, the way a moved sub-tag joins a top-level folder of the same
-  name.
+- A group can't share its name with a folder in the tree: a tag you use at the
+  top, a moved folder, a filter-only tag or a folder in a group. The menus
+  won't let you, and a group that gets such a name later, say because you
+  start using `#filed`, is left out until you rename it. Its folders are back
+  at the top meanwhile, with their settings.
+- Moving a grouped sub-tag back into its parent takes it out of the group.
 
 <br/>
 
@@ -332,7 +335,7 @@ in the settings are where you undo them.
 | **Filter folders** | On | Show your other top-level tags as grey folders, to narrow a folder's notes down. |
 | **Folder order** | None | Folders you dragged into place come first, and folders you pinned to the bottom come last. All the others follow the sort order, in between. Remove one to put it back in sort order. |
 | **Top-level folders** | None | Sub-tags that get a folder of their own at the top of the tree. One with the same name as a top-level folder joins it. They aren't offered as filter folders. |
-| **Folder groups** | None | Top-level folders shown together in a folder of their own, a group. Notes keep their tags. Right-click a top-level folder and choose **Add to group** to start one; right-click a group to rename or ungroup it. Removing a group here puts its folders back at the top. |
+| **Folder groups** | None | Top-level folders shown together in a folder of their own, a group. Notes keep their tags. Right-click a top-level folder and choose **Add to group** to start one; right-click a group to rename or ungroup it. A group can't share its name with a folder. Removing a group here puts its folders back at the top. |
 | **Flat folders** | None | Folders that list every note below them, from their sub-tags too, instead of showing sub-folders. |
 | **Exclusive folders** | None | Notes with these tags, or their sub-tags, only show up in these folders. Their other tags are ignored, in the tree and in filter folders. |
 | **Filter-only folders** | None | Top-level tags you only filter by, like `status`. They only show up as grey filter folders inside other folders, and not at all with filter folders off. A note with no other tags counts as untagged. |

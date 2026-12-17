@@ -1,4 +1,4 @@
-import { type App, Modal, Setting, SuggestModal } from 'obsidian';
+import { type App, Modal, Notice, Setting, SuggestModal } from 'obsidian';
 import { groupName } from '../settings';
 
 /** One choice in the group picker: an existing group, or a new one named by what was typed. */
@@ -15,6 +15,8 @@ export class GroupModal extends SuggestModal<GroupChoice> {
 	constructor(
 		app: App,
 		private readonly existing: readonly string[],
+		/** Whether a folder has the name already, so a new group can't. */
+		private readonly isTaken: (name: string) => boolean,
 		private readonly onChoose: (name: string) => void,
 	) {
 		super(app);
@@ -31,10 +33,16 @@ export class GroupModal extends SuggestModal<GroupChoice> {
 	}
 
 	renderSuggestion(choice: GroupChoice, el: HTMLElement): void {
-		el.setText(choice.isNew ? `New group "${choice.name}"` : choice.name);
+		if (!choice.isNew) el.setText(choice.name);
+		else if (this.isTaken(choice.name)) el.setText(`"${choice.name}" is a folder already. Type another name.`);
+		else el.setText(`New group "${choice.name}"`);
 	}
 
 	onChooseSuggestion(choice: GroupChoice): void {
+		if (choice.isNew && this.isTaken(choice.name)) {
+			new Notice(takenNotice(choice.name));
+			return;
+		}
 		this.onChoose(choice.name);
 	}
 }
@@ -44,6 +52,8 @@ export class RenameGroupModal extends Modal {
 	constructor(
 		app: App,
 		private readonly current: string,
+		/** Whether a folder or another group has the name already. */
+		private readonly isTaken: (name: string) => boolean,
 		private readonly onRename: (name: string) => void,
 	) {
 		super(app);
@@ -54,6 +64,12 @@ export class RenameGroupModal extends Modal {
 		let value = this.current;
 		const submit = () => {
 			const name = groupName(value);
+			// Only the case changing keeps the name the group already has.
+			const same = name.toLowerCase() === this.current.toLowerCase();
+			if (name !== '' && !same && this.isTaken(name)) {
+				new Notice(takenNotice(name));
+				return;
+			}
 			this.close();
 			if (name !== '' && name !== this.current) this.onRename(name);
 		};
@@ -72,4 +88,9 @@ export class RenameGroupModal extends Modal {
 	onClose(): void {
 		this.contentEl.empty();
 	}
+}
+
+/** Said when a group would get the name of a folder, which would stand for no tag in its settings. */
+function takenNotice(name: string): string {
+	return `A group can't be called "${name}", because a folder in the tree has that name already. Choose another name.`;
 }

@@ -177,12 +177,46 @@ describe('addOnce', () => {
 			expect(map([a], { folderGroups: groups, filterOnlyFolders: ['type'] }).tagsOf(a)).toEqual(['Filed/source/own', 'type/record', 'domain/phd']);
 		});
 
-		// A tag of the group's own name merges with the group, so the merged folders stand for no single tag.
-		it('merges with a tag of the group\'s name', () => {
+		// A group that merged with a folder would stand for no tag in every setting below it.
+		it('is left out while a folder has its name: a tag, a moved folder or a filter-only tag', () => {
 			const b = note('B', 'filed/old');
-			const m = map([a, b], { folderGroups: groups });
-			expect(m.tagsOf(b)).toEqual(['filed/old']);
-			expect(m.originalTag('filed/source/own')).toBeNull();
+			expect(map([a, b], { folderGroups: groups }).tagsOf(a)).toEqual(['source/own', 'type/record', 'domain/phd']);
+			const c = note('C', 'foo/filed/x');
+			expect(map([a, c], { folderGroups: groups, topLevelFolders: ['foo/filed'] }).isGroup('filed')).toBe(false);
+			expect(map([a], { folderGroups: groups, filterOnlyFolders: ['filed'] }).isGroup('filed')).toBe(false);
+		});
+
+		it('says which names a folder has already', () => {
+			const m = map([a], { folderGroups: groups, filterOnlyFolders: ['status'] });
+			expect(m.nameTaken('Domain')).toBe(true);
+			expect(m.nameTaken('source')).toBe(true);
+			expect(m.nameTaken('status')).toBe(true);
+			expect(m.nameTaken('Filed')).toBe(false);
+			expect(m.nameTaken('Kind')).toBe(false);
+			expect(m.nameTaken('a/b')).toBe(true);
+		});
+
+		// A sub-tag moved back would otherwise bring its whole parent into the group.
+		it('counts a stored sub-tag only while it is moved to the top level', () => {
+			const b = note('B', 'foo/bar/x', 'foo/baz');
+			const moved = map([b], { topLevelFolders: ['foo/bar'], folderGroups: [{ name: 'G', tags: ['foo/bar'] }] });
+			expect(moved.tagsOf(b)).toEqual(['G/bar/x', 'foo/baz']);
+			const back = map([b], { folderGroups: [{ name: 'G', tags: ['foo/bar'] }] });
+			expect(back.tagsOf(b)).toEqual(['foo/bar/x', 'foo/baz']);
+		});
+
+		// A moved tag merged with a plain one stands for no single tag, in a group as at the top.
+		it('keeps a merged folder merged in a group, and knows the entry that put it there', () => {
+			const b = note('B', 'foo/bar/x', 'bar/y');
+			const m = map([b], { topLevelFolders: ['foo/bar'], folderGroups: [{ name: 'G', tags: ['bar'] }] });
+			expect(m.originalTag('g/bar/y')).toBeNull();
+			expect(m.memberTag('g/bar')).toBe('bar');
+		});
+
+		it('offers the folders that can join a group', () => {
+			const b = note('B', 'foo/bar/x');
+			const m = map([a, b], { topLevelFolders: ['foo/bar'], folderGroups: groups, filterOnlyFolders: ['domain'] });
+			expect(m.groupChoices(['domain', 'source', 'type', 'status'])).toEqual(['foo/bar', 'status']);
 		});
 
 		it('ignores a group without a usable name or members, and puts a folder in its first group only', () => {

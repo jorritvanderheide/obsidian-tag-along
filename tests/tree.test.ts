@@ -712,3 +712,14 @@ describe('folder groups', () => {
 		expect(t.pathToTag('source/own')?.map((n) => n.label)).toEqual(['Filed', 'source', 'own']);
 	});
 });
+
+describe('folder groups and moved folders', () => {
+	it('offers moving a grouped moved folder back into its parent', () => {
+		const b = note('B', 'foo/bar/x');
+		const t = tree([b], { topLevelFolders: ['foo/bar'], folderGroups: [{ name: 'G', tags: ['foo/bar'] }] });
+		const [group] = t.root().folders;
+		const bar = group && t.children(group).folders[0];
+		expect(bar && t.movedInto(bar)).toEqual(['foo/bar']);
+		expect(bar && t.groupMemberTag(bar)).toBe('foo/bar');
+	});
+});

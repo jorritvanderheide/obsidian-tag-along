@@ -45,9 +45,14 @@ A note's tags come from Obsidian's `getAllTags`, so tags in the body and in the
   which can name the group or a member. The group's name is shown as typed and
   works as a folder in the other folder settings. A filter-only tag is never
   grouped, a group is never inside a group, and a folder is in its first group
-  only. A real tag with the group's name merges with the group, and then
-  `originalTag` gives null for the merged folders, as for a moved tag merged
-  with a namespace of its name. The group itself stands for no tag:
+  only. A group never shares its name with a folder: a tag the notes use at
+  the top, a moved folder's name, a filter-only tag or a folder in a group.
+  Such a group is left out (`addGroups`), because a group merged with a
+  folder would stand for no tag in every setting below it. A member is a
+  top-level tag, or a sub-tag only while it is moved; one moved back counts
+  for nothing, or its whole parent would join. A merged folder in a group
+  stays merged: `originalTag` gives null for it, as at the top, and
+  `memberTag` gives the entry that put it there. The group itself stands for no tag:
   `originalTag` gives null, `pathTags` skips it, and it can't be moved or made
   filter-only.
 - Two tags that end up the same, such as `foo/bar` moved next to a plain `bar`,

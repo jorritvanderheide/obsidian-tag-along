@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToGroup, type GroupedSettings, removeFromGroup, renameGroup, ungroup } from '../src/core/groups';
+import { addToGroup, type GroupedSettings, leaveGroup, removeFromGroup, renameGroup, ungroup } from '../src/core/groups';
 
 const settings = (over: Partial<GroupedSettings> = {}): GroupedSettings => ({
 	folderGroups: [{ name: 'Filed', tags: ['source', 'type'] }],
@@ -68,5 +68,28 @@ describe('ungroup', () => {
 		expect(patch.folderOrder).toEqual(['inbox']);
 		expect(patch.flatFolders).toEqual([]);
 		expect(patch.folderIcons).toEqual({ source: 'lucide-hash' });
+	});
+});
+
+describe('leaveGroup', () => {
+	it('takes a folder out of its group', () => {
+		expect(leaveGroup(settings(), 'source')).toEqual({ folderGroups: [{ name: 'Filed', tags: ['type'] }] });
+	});
+
+	// The last folder leaving ends the group, so its settings go too, as with Ungroup.
+	it('drops the settings stored under a group that the last folder leaves', () => {
+		const patch = leaveGroup(settings({ folderGroups: [{ name: 'Filed', tags: ['source'] }] }), 'source');
+		expect(patch.folderGroups).toEqual([]);
+		expect(patch.folderOrder).toEqual(['inbox']);
+		expect(patch.folderIcons).toEqual({ source: 'lucide-hash' });
+	});
+});
+
+describe('settings under a folder in a group', () => {
+	// Hiding a merged folder in a group stores its path in the group.
+	it('follow a rename, and go with the group', () => {
+		const s = settings({ hiddenFolders: ['filed/bar', 'other'] });
+		expect(renameGroup(s, 'Filed', 'Kind').hiddenFolders).toEqual(['kind/bar', 'other']);
+		expect(ungroup(s, 'Filed').hiddenFolders).toEqual(['other']);
 	});
 });

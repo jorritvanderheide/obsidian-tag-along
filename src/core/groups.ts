@@ -33,18 +33,35 @@ export function removeFromGroup(groups: readonly FolderGroup[], tag: string): Fo
 }
 
 /**
+ * The settings after `tag` (as stored in a group) leaves its group. A group left empty goes, with
+ * the folder settings stored under its name, as `ungroup` does.
+ */
+export function leaveGroup(s: GroupedSettings, tag: string): Partial<GroupedSettings> {
+	const member = normalizeTag(tag);
+	const group = s.folderGroups.find((g) => g.tags.includes(member));
+	const folderGroups = removeFromGroup(s.folderGroups, member);
+	if (group === undefined || folderGroups.some((g) => g.name === group.name)) return { folderGroups };
+	return { ...ungroup(s, group.name), folderGroups };
+}
+
+/** Whether a stored folder setting is the group `key`, or a folder inside it. */
+function underGroup(tag: string, key: string): boolean {
+	return tag === key || tag.startsWith(key + '/');
+}
+
+/**
  * The settings after the group `from` was renamed to `to`: the group, and every folder setting
- * stored under its name, so its place, icon and the rest stay with it. Nothing changes when a group
+ * stored under its name or a folder inside it, so its place, icon and the rest stay with it. Nothing changes when a group
  * named `to` exists already.
  */
 export function renameGroup(s: GroupedSettings, from: string, to: string): Partial<GroupedSettings> {
 	const oldKey = from.toLowerCase();
 	const newKey = to.toLowerCase();
 	if (s.folderGroups.some((group) => group.name.toLowerCase() === newKey && newKey !== oldKey)) return {};
-	const rename = (tag: string) => (tag === oldKey ? newKey : tag);
+	const rename = (tag: string) => (underGroup(tag, oldKey) ? newKey + tag.slice(oldKey.length) : tag);
 	const patch: Partial<GroupedSettings> = {
 		folderGroups: s.folderGroups.map((group) => (group.name.toLowerCase() === oldKey ? { ...group, name: to } : group)),
-		folderIcons: renameKey(s.folderIcons, oldKey, newKey),
+		folderIcons: Object.fromEntries(Object.entries(s.folderIcons).map(([tag, icon]) => [rename(tag), icon])),
 	};
 	for (const key of LISTS) patch[key] = s[key].map(rename);
 	return patch;
@@ -52,22 +69,15 @@ export function renameGroup(s: GroupedSettings, from: string, to: string): Parti
 
 /**
  * The settings after the group `name` is taken apart: its members are top-level folders again, and
- * the folder settings stored under its name go, since no folder has that name any more.
+ * the folder settings stored under its name, or under a folder inside it, go, since no folder has
+ * that name any more.
  */
 export function ungroup(s: GroupedSettings, name: string): Partial<GroupedSettings> {
 	const key = name.toLowerCase();
-	const icons = { ...s.folderIcons };
-	delete icons[key];
 	const patch: Partial<GroupedSettings> = {
 		folderGroups: s.folderGroups.filter((group) => group.name.toLowerCase() !== key),
-		folderIcons: icons,
+		folderIcons: Object.fromEntries(Object.entries(s.folderIcons).filter(([tag]) => !underGroup(tag, key))),
 	};
-	for (const list of LISTS) patch[list] = s[list].filter((tag) => tag !== key);
+	for (const list of LISTS) patch[list] = s[list].filter((tag) => !underGroup(tag, key));
 	return patch;
-}
-
-function renameKey(record: Record<string, string>, from: string, to: string): Record<string, string> {
-	const result: Record<string, string> = {};
-	for (const [key, value] of Object.entries(record)) result[key === from ? to : key] = value;
-	return result;
 }

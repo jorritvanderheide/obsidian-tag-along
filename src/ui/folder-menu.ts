@@ -1,5 +1,5 @@
 import { Menu, Notice } from 'obsidian';
-import { addToGroup, removeFromGroup, renameGroup, ungroup } from '../core/groups';
+import { addToGroup, leaveGroup, removeFromGroup, renameGroup, ungroup } from '../core/groups';
 import type { FolderNode, TagTree } from '../core/tree';
 import type { PluginHost } from '../host';
 import { GroupModal, RenameGroupModal } from './group-modal';
@@ -73,6 +73,7 @@ function addTopLevelItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fo
 				.onClick(() => {
 					void plugin.updateSettings((s) => ({
 						topLevelFolders: s.topLevelFolders.filter((tag) => !moved.includes(tag)),
+						folderGroups: moved.reduce((groups, tag) => removeFromGroup(groups, tag), s.folderGroups),
 					}));
 				}),
 		);
@@ -100,7 +101,9 @@ function addGroupItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fold
 				.setTitle('Rename group...')
 				.setIcon('pencil')
 				.onClick(() => {
-					new RenameGroupModal(plugin.app, name, (to) => void plugin.updateSettings((s) => renameGroup(s, name, to))).open();
+					const others = plugin.settings.folderGroups.map((g) => g.name.toLowerCase()).filter((g) => g !== name.toLowerCase());
+					const taken = (to: string) => tree.tags.nameTaken(to) || others.includes(to.toLowerCase());
+					new RenameGroupModal(plugin.app, name, taken, (to) => void plugin.updateSettings((s) => renameGroup(s, name, to))).open();
 				}),
 		);
 		menu.addItem((item) =>
@@ -116,7 +119,7 @@ function addGroupItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fold
 			item
 				.setTitle('Remove from group')
 				.setIcon('folder-minus')
-				.onClick(() => void plugin.updateSettings((s) => ({ folderGroups: removeFromGroup(s.folderGroups, member) }))),
+				.onClick(() => void plugin.updateSettings((s) => leaveGroup(s, member))),
 		);
 		return;
 	}
@@ -128,7 +131,7 @@ function addGroupItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fold
 			.setIcon('folder-plus')
 			.onClick(() => {
 				const existing = plugin.settings.folderGroups.map((group) => group.name);
-				new GroupModal(plugin.app, existing, (name) => {
+				new GroupModal(plugin.app, existing, (name) => tree.tags.nameTaken(name), (name) => {
 					void plugin.updateSettings((s) => ({ folderGroups: addToGroup(s.folderGroups, name, tag) }));
 				}).open();
 			}),

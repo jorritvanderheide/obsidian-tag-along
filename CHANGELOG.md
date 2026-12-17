@@ -12,8 +12,9 @@ breaking is in [Compatibility](docs/compatibility.md).
   tags. A group works like any folder: you can drag it, pin it, give it an
   icon, flatten, hide or make it exclusive. Right-click it to rename it, which
   keeps its settings, or to ungroup it. Inside a folder in a group, the group's
-  other folders are still offered as filter folders. The groups are listed
-  under Settings → Tag Along → **Folder groups**.
+  other folders are still offered as filter folders. A group can't share its
+  name with a folder in the tree. The groups are listed under Settings → Tag
+  Along → **Folder groups**.
 
 ## 2.6.2
 

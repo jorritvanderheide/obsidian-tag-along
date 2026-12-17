@@ -46,6 +46,12 @@ export class TagAlongSettingTab extends PluginSettingTab {
 		const allTags = () => this.plugin.index.allTags();
 		// The pickers only need the moved folders, so this maps no notes and builds no tree.
 		const tagMap = () => new TagMap([], settings());
+		// The group pickers need the folders the tags make, so this maps each tag as a note of its own.
+		const tagsMap = () =>
+			new TagMap(
+				allTags().map((tag) => ({ path: '', name: '', mtime: 0, ctime: 0, tags: [tag] })),
+				settings(),
+			);
 		return [
 			{
 				type: 'group',
@@ -104,7 +110,7 @@ export class TagAlongSettingTab extends PluginSettingTab {
 					{
 						type: 'page',
 						name: 'Folder groups',
-						desc: 'Put top-level folders together in a folder of their own, like "source" and "type" in a folder "Filed". Your notes keep their tags; only the tree changes. A group works like any folder: you can drag it, pin it, give it an icon or hide it. Removing a group here puts its folders back at the top. You can also right-click a top-level folder and choose "Add to group".',
+						desc: "Put top-level folders together in a folder of their own, like \"source\" and \"type\" in a folder \"Filed\". Your notes keep their tags; only the tree changes. A group works like any folder: you can drag it, pin it, give it an icon, flatten it, hide it or make it exclusive. A group can't share its name with a folder in the tree. Removing a group here puts its folders back at the top. You can also right-click a top-level folder and choose \"Add to group\".",
 						displayValue: () => countLabel(settings().folderGroups.length, 'group', 'groups'),
 						items: [
 							{
@@ -114,13 +120,18 @@ export class TagAlongSettingTab extends PluginSettingTab {
 									name: 'Add a folder to a group',
 									action: () =>
 										this.pick(
-											tagMap().filterOnlyChoices(allTags()),
+											tagsMap().groupChoices(allTags()),
 											(tag) => `#${tag}`,
 											'Choose a top-level folder...',
-											(tag) =>
-												new GroupModal(this.app, settings().folderGroups.map((group) => group.name), (name) => {
-													void this.plugin.updateSettings((s) => ({ folderGroups: addToGroup(s.folderGroups, name, tag) }));
-												}).open(),
+											(tag) => {
+												const map = tagsMap();
+												new GroupModal(
+													this.app,
+													settings().folderGroups.map((group) => group.name),
+													(name) => map.nameTaken(name),
+													(name) => void this.plugin.updateSettings((s) => ({ folderGroups: addToGroup(s.folderGroups, name, tag) })),
+												).open();
+											},
 										),
 								},
 								onDelete: (index) => {

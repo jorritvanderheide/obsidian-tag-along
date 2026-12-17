@@ -46,9 +46,13 @@ export class TagMap {
 	private readonly groupOf = new Map<string, string>();
 	/** Each group's name as typed, by its lower-case key. */
 	private readonly groupNames = new Map<string, string>();
+	/** The setting entry that put each folder in its group, by the name the folder is shown with. */
+	private readonly memberEntry = new Map<string, string>();
+	/** The names of the top-level folders the notes make, before any grouping. Worked out when needed. */
+	private namesCache: Set<string> | undefined;
 
 	constructor(
-		notes: NoteEntry[],
+		private readonly notes: NoteEntry[],
 		private readonly options: TagMapOptions,
 	) {
 		this.moved = [...options.topLevelFolders].sort((a, b) => b.split('/').length - a.split('/').length);
@@ -75,7 +79,8 @@ export class TagMap {
 	originalTag(tag: string): string | null {
 		const group = namespaceOf(tag);
 		if (!this.groupNames.has(group)) return this.ungroupedOriginal(tag);
-		if (tag === group || this.plainNamespaces.has(group)) return null;
+		// A group shares its name with no folder (`addGroups`), so only the group itself stands for no tag.
+		if (tag === group) return null;
 		return this.ungroupedOriginal(tag.slice(group.length + 1));
 	}
 
@@ -102,6 +107,37 @@ export class TagMap {
 		if (slash === -1 || !this.groupNames.has(namespace)) return namespace;
 		const end = tag.indexOf('/', slash + 1);
 		return end === -1 ? tag : tag.slice(0, end);
+	}
+
+	/**
+	 * The entry in a group's settings that put a folder in it, for a folder directly in a group, as
+	 * shown (`filed/source`). A merged folder has one entry, which may be the moved or the plain tag.
+	 */
+	memberTag(tag: string): string | undefined {
+		return this.isGroupMember(tag) ? this.memberEntry.get(tag.slice(tag.indexOf('/') + 1)) : undefined;
+	}
+
+	/**
+	 * Whether a group can't be called `name` (lower-case or not): it is empty or a path, or a folder
+	 * already has the name: a tag the notes use at the top, a moved folder, a filter-only tag, or a
+	 * folder in a group. An existing group's name isn't taken; choosing it joins that group.
+	 */
+	nameTaken(name: string): boolean {
+		const key = normalizeTag(name);
+		if (key === '' || key.includes('/')) return true;
+		return this.topLevelNames().has(key) || this.groupOf.has(key) || (this.options.filterOnlyFolders ?? []).includes(key);
+	}
+
+	/**
+	 * The entries that can join a group, as written in notes: top-level tags and moved sub-tags whose
+	 * folder isn't in a group, a group or filter-only. Sorted.
+	 */
+	groupChoices(tags: readonly string[]): string[] {
+		const filterOnly = this.options.filterOnlyFolders ?? [];
+		const free = (name: string) => !this.groupOf.has(name) && !this.groupNames.has(name) && !filterOnly.includes(name);
+		const plain = tags.filter((tag) => !tag.includes('/') && free(tag));
+		const moved = this.moved.filter((tag) => free(lastSegment(tag)));
+		return [...new Set([...plain, ...moved])].sort();
 	}
 
 	/** The group's name as typed, for a group key (lower-case). */
@@ -178,25 +214,47 @@ export class TagMap {
 
 	/**
 	 * Reads the groups: each member under the name its folder is shown with, in the first group that
-	 * has it. A member that is filter-only, or that is a group's own name, stays where it is, and a
-	 * group without members is no group.
+	 * has it. A group never shares its name with a folder: a tag the notes use at the top, a moved
+	 * folder, a filter-only tag or a folder in a group. Such a group is left out until it is renamed,
+	 * because a group that merged with a folder would stand for no tag in every setting below it.
+	 * A member is a top-level tag, or a sub-tag while it is moved to the top level; a sub-tag moved
+	 * back counts for nothing, or it would bring its whole parent along. A filter-only member stays
+	 * where it is, and a group without members is no group.
 	 */
 	private addGroups(groups: readonly FolderGroup[], filterOnly: readonly string[]): void {
+		if (groups.length === 0) return;
+		const taken = this.topLevelNames();
 		for (const group of groups) {
 			const key = normalizeTag(group.name);
-			// Named after a folder already in a group, it would put one group inside another.
 			if (key === '' || key.includes('/') || this.groupNames.has(key) || this.groupOf.has(key)) continue;
+			if (taken.has(key) || filterOnly.includes(key)) continue;
 			let members = 0;
 			for (const member of group.tags) {
 				const original = normalizeTag(member);
-				const moved = this.movedTagOf(original);
-				const name = namespaceOf(moved ? withoutParent(original, moved) : original);
+				if (original.includes('/') && !this.moved.includes(original)) continue;
+				const name = original.includes('/') ? lastSegment(original) : original;
 				if (name === key || filterOnly.includes(name) || this.groupOf.has(name) || this.groupNames.has(name)) continue;
 				this.groupOf.set(name, key);
+				this.memberEntry.set(name, original);
 				members++;
 			}
 			if (members > 0) this.groupNames.set(key, group.name.trim());
 		}
+	}
+
+	/** The top-level names the notes give folders, moved sub-tags by the name they get, before grouping. */
+	private topLevelNames(): Set<string> {
+		if (this.namesCache) return this.namesCache;
+		const names = new Set<string>(this.movedByName.keys());
+		for (const note of this.notes) {
+			for (const tag of note.tags) {
+				const original = tag.toLowerCase();
+				const moved = this.movedTagOf(original);
+				names.add(namespaceOf(moved ? withoutParent(original, moved) : original));
+			}
+		}
+		this.namesCache = names;
+		return names;
 	}
 
 	private map(noteTags: string[]): { shown: string[]; lower: string[] } {
@@ -221,7 +279,7 @@ export class TagMap {
 			const effectiveLower = group === undefined ? ungroupedLower : `${group}/${ungroupedLower}`;
 			if (group !== undefined && this.isHiddenGroup(effectiveLower)) continue;
 			if (exclusiveOnly && !this.isExclusive(effectiveLower)) continue;
-			if (!moved && group === undefined) this.plainNamespaces.add(namespaceOf(original));
+			if (!moved) this.plainNamespaces.add(namespaceOf(original));
 			// Two tags can end up the same, e.g. `foo/bar` moved next to a plain `bar`; keep the first.
 			if (lower.includes(effectiveLower)) continue;
 			shown.push(effective);
