@@ -43,4 +43,12 @@ describe('20,000 notes', () => {
 	bench('expand all folders without filter folders', () => {
 		expandAll(new TagTree(notes, { ...options, filterFolders: false }));
 	});
+
+	bench('build the tree with a folder group', () => {
+		new TagTree(notes, { ...options, folderGroups: [{ name: 'Filed', tags: ['source', 'type'] }] }).root();
+	});
+
+	bench('expand all folders with a folder group', () => {
+		expandAll(new TagTree(notes, { ...options, folderGroups: [{ name: 'Filed', tags: ['source', 'type'] }] }));
+	});
 });

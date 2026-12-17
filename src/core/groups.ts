@@ -70,12 +70,16 @@ export function renameGroup(s: GroupedSettings, from: string, to: string): Parti
 /**
  * The settings after the group `name` is taken apart: its members are top-level folders again, and
  * the folder settings stored under its name, or under a folder inside it, go, since no folder has
- * that name any more.
+ * that name any more. With `keepSettings`, for a group left out because a folder has its name, they
+ * stay: they are that folder's now.
  */
-export function ungroup(s: GroupedSettings, name: string): Partial<GroupedSettings> {
+export function ungroup(s: GroupedSettings, name: string, keepSettings = false): Partial<GroupedSettings> {
 	const key = name.toLowerCase();
+	const folderGroups = s.folderGroups.filter((group) => group.name.toLowerCase() !== key);
+	// A group left out because a folder took its name: what is stored under the name is that folder's now.
+	if (keepSettings) return { folderGroups };
 	const patch: Partial<GroupedSettings> = {
-		folderGroups: s.folderGroups.filter((group) => group.name.toLowerCase() !== key),
+		folderGroups,
 		folderIcons: Object.fromEntries(Object.entries(s.folderIcons).filter(([tag]) => !underGroup(tag, key))),
 	};
 	for (const list of LISTS) patch[list] = s[list].filter((tag) => !underGroup(tag, key));

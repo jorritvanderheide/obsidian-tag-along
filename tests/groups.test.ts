@@ -93,3 +93,11 @@ describe('settings under a folder in a group', () => {
 		expect(ungroup(s, 'Filed').hiddenFolders).toEqual(['other']);
 	});
 });
+
+describe('ungroup a group left out', () => {
+	// A folder took the group's name, so what is stored under it is that folder's now.
+	it('keeps the settings stored under its name', () => {
+		const patch = ungroup(settings(), 'Filed', true);
+		expect(patch).toEqual({ folderGroups: [] });
+	});
+});

@@ -1,5 +1,5 @@
 import { Menu, Notice } from 'obsidian';
-import { addToGroup, leaveGroup, removeFromGroup, renameGroup, ungroup } from '../core/groups';
+import { addToGroup, leaveGroup, renameGroup, ungroup } from '../core/groups';
 import type { FolderNode, TagTree } from '../core/tree';
 import type { PluginHost } from '../host';
 import { GroupModal, RenameGroupModal } from './group-modal';
@@ -71,10 +71,12 @@ function addTopLevelItem(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fo
 				.setTitle('Move back into its parent')
 				.setIcon('arrow-down-to-line')
 				.onClick(() => {
-					void plugin.updateSettings((s) => ({
-						topLevelFolders: s.topLevelFolders.filter((tag) => !moved.includes(tag)),
-						folderGroups: moved.reduce((groups, tag) => removeFromGroup(groups, tag), s.folderGroups),
-					}));
+					void plugin.updateSettings((s) => {
+						// Each moved tag leaves its group as Remove from group would, settings included.
+						let next = { ...s };
+						for (const tag of moved) next = { ...next, ...leaveGroup(next, tag) };
+						return { ...next, topLevelFolders: s.topLevelFolders.filter((tag) => !moved.includes(tag)) };
+					});
 				}),
 		);
 		return;
@@ -130,7 +132,8 @@ function addGroupItems(menu: Menu, plugin: PluginHost, tree: TagTree, node: Fold
 			.setTitle('Add to group...')
 			.setIcon('folder-plus')
 			.onClick(() => {
-				const existing = plugin.settings.folderGroups.map((group) => group.name);
+				// A group left out because a folder took its name can't be joined.
+				const existing = plugin.settings.folderGroups.map((group) => group.name).filter((name) => tree.tags.isGroup(name.toLowerCase()));
 				new GroupModal(plugin.app, existing, (name) => tree.tags.nameTaken(name), (name) => {
 					void plugin.updateSettings((s) => ({ folderGroups: addToGroup(s.folderGroups, name, tag) }));
 				}).open();

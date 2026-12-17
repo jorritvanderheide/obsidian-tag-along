@@ -48,7 +48,10 @@ export class TagMap {
 	private readonly groupNames = new Map<string, string>();
 	/** The setting entry that put each folder in its group, by the name the folder is shown with. */
 	private readonly memberEntry = new Map<string, string>();
-	/** The names of the top-level folders the notes make, before any grouping. Worked out when needed. */
+	/**
+	 * The names a group can't have: the top-level names the notes give folders and every namespace
+	 * written in them. Worked out once, when there are groups to read or a name to check.
+	 */
 	private namesCache: Set<string> | undefined;
 
 	constructor(
@@ -242,16 +245,24 @@ export class TagMap {
 		}
 	}
 
-	/** The top-level names the notes give folders, moved sub-tags by the name they get, before grouping. */
+	/**
+	 * The names a group can't have: the top-level names the notes give folders, moved sub-tags by the
+	 * name they get, and every namespace written in notes, so `project` is taken while
+	 * `project/website` is moved away from it. That keeps a stored `group/...` entry from ever being
+	 * a tag as written, which renaming and removing a group rely on (`core/groups.ts`).
+	 *
+	 * Read off each distinct tag once: a vault has far fewer tags than tag uses.
+	 */
 	private topLevelNames(): Set<string> {
 		if (this.namesCache) return this.namesCache;
+		const distinct = new Set<string>();
+		for (const note of this.notes) for (const tag of note.tags) distinct.add(tag);
 		const names = new Set<string>(this.movedByName.keys());
-		for (const note of this.notes) {
-			for (const tag of note.tags) {
-				const original = tag.toLowerCase();
-				const moved = this.movedTagOf(original);
-				names.add(namespaceOf(moved ? withoutParent(original, moved) : original));
-			}
+		for (const tag of distinct) {
+			const original = tag.toLowerCase();
+			const moved = this.movedTagOf(original);
+			names.add(namespaceOf(original));
+			if (moved) names.add(namespaceOf(withoutParent(original, moved)));
 		}
 		this.namesCache = names;
 		return names;

@@ -92,5 +92,5 @@ export class RenameGroupModal extends Modal {
 
 /** Said when a group would get the name of a folder, which would stand for no tag in its settings. */
 function takenNotice(name: string): string {
-	return `A group can't be called "${name}", because a folder in the tree has that name already. Choose another name.`;
+	return `A group can't be called "${name}", because a folder or another group has that name already. Choose another name.`;
 }

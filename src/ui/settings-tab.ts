@@ -7,7 +7,6 @@ import {
 	type TFolder,
 } from 'obsidian';
 import { addToGroup, ungroup } from '../core/groups';
-import { TagMap } from '../core/tag-map';
 import { parentTags } from '../core/tags';
 import type TagAlongPlugin from '../main';
 import { ChoiceModal } from './choice-modal';
@@ -44,14 +43,9 @@ export class TagAlongSettingTab extends PluginSettingTab {
 		// (tags in the vault, counts) is read when it is shown or clicked.
 		const settings = () => this.plugin.settings;
 		const allTags = () => this.plugin.index.allTags();
-		// The pickers only need the moved folders, so this maps no notes and builds no tree.
-		const tagMap = () => new TagMap([], settings());
-		// The group pickers need the folders the tags make, so this maps each tag as a note of its own.
-		const tagsMap = () =>
-			new TagMap(
-				allTags().map((tag) => ({ path: '', name: '', mtime: 0, ctime: 0, tags: [tag] })),
-				settings(),
-			);
+		// The tree's own mapping, so the pickers agree with what the tree shows: its notes, its moved
+		// folders, and which groups it has.
+		const tagMap = () => this.plugin.tree().tags;
 		return [
 			{
 				type: 'group',
@@ -120,14 +114,14 @@ export class TagAlongSettingTab extends PluginSettingTab {
 									name: 'Add a folder to a group',
 									action: () =>
 										this.pick(
-											tagsMap().groupChoices(allTags()),
+											tagMap().groupChoices(allTags()),
 											(tag) => `#${tag}`,
 											'Choose a top-level folder...',
 											(tag) => {
-												const map = tagsMap();
+												const map = tagMap();
 												new GroupModal(
 													this.app,
-													settings().folderGroups.map((group) => group.name),
+													settings().folderGroups.map((group) => group.name).filter((name) => map.isGroup(name.toLowerCase())),
 													(name) => map.nameTaken(name),
 													(name) => void this.plugin.updateSettings((s) => ({ folderGroups: addToGroup(s.folderGroups, name, tag) })),
 												).open();
@@ -136,10 +130,14 @@ export class TagAlongSettingTab extends PluginSettingTab {
 								},
 								onDelete: (index) => {
 									const group = settings().folderGroups[index];
-									if (group) void this.plugin.updateSettings((s) => ungroup(s, group.name));
+									// A left-out group's name belongs to a folder now, and so does what is stored under it.
+									const leftOut = group !== undefined && !tagMap().isGroup(group.name.toLowerCase());
+									if (group) void this.plugin.updateSettings((s) => ungroup(s, group.name, leftOut));
 								},
 								items: settings().folderGroups.map((group) => ({
-									name: `${group.name}: ${group.tags.map((tag) => `#${tag}`).join(', ')}`,
+									name: `${group.name}: ${group.tags.map((tag) => `#${tag}`).join(', ')}${
+										tagMap().isGroup(group.name.toLowerCase()) ? '' : ' (not shown: a folder has this name now)'
+									}`,
 								})),
 							},
 						],

@@ -266,9 +266,11 @@ few of them meet on the same tag:
   folder can be in one group at a time.
 - A group can't share its name with a folder in the tree: a tag you use at the
   top, a moved folder, a filter-only tag or a folder in a group. The menus
-  won't let you, and a group that gets such a name later, say because you
-  start using `#filed`, is left out until you rename it. Its folders are back
-  at the top meanwhile, with their settings.
+  won't let you. A group that gets such a name later, say because you start
+  using `#filed`, isn't shown: its folders are back at the top, and the
+  settings you gave the group, like its icon or place, now go with the
+  `#filed` folder. **Folder groups** in the settings marks such a group;
+  removing it there leaves those settings to the folder.
 - Moving a grouped sub-tag back into its parent takes it out of the group.
 
 <br/>

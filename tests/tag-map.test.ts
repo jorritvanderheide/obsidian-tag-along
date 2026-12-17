@@ -186,6 +186,14 @@ describe('addOnce', () => {
 			expect(map([a], { folderGroups: groups, filterOnlyFolders: ['filed'] }).isGroup('filed')).toBe(false);
 		});
 
+		// Otherwise a stored `project/website` could be a tag or a path in the group, and renaming the group would take it along.
+		it('takes the name of a parent whose sub-tags were all moved away', () => {
+			const b = note('B', 'project/website/x', 'project/thesis');
+			const m = map([b], { topLevelFolders: ['project/website', 'project/thesis'], folderGroups: [{ name: 'Project', tags: ['project/website'] }] });
+			expect(m.nameTaken('project')).toBe(true);
+			expect(m.isGroup('project')).toBe(false);
+		});
+
 		it('says which names a folder has already', () => {
 			const m = map([a], { folderGroups: groups, filterOnlyFolders: ['status'] });
 			expect(m.nameTaken('Domain')).toBe(true);
