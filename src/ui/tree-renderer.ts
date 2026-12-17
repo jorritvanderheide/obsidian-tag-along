@@ -159,18 +159,29 @@ export class TreeRenderer {
 		const itemEl = parentEl.createDiv({ cls: 'tree-item nav-folder' });
 		itemEl.toggleClass('is-collapsed', !expanded);
 
+		// A folder at the top of the tree heads its part of it with a label, the look Tag Along
+		// shares with Paper Trail's queue: its icon and its name in small capitals. Deeper folders
+		// stay folders.
+		const heading = depth === 0;
 		const selfEl = itemEl.createDiv({
-			cls: 'tree-item-self nav-folder-title is-clickable mod-collapsible',
+			cls: `tree-item-self nav-folder-title is-clickable mod-collapsible${heading ? ' tag-along-label' : ''}`,
 			attr: { 'data-key': node.key, role: 'treeitem', 'aria-expanded': String(expanded) },
 		});
 		this.setDepth(selfEl, depth);
-		// A custom icon takes the place of the collapse arrow. Without `collapse-icon` it is not rotated.
 		const icon = this.state.iconFor(node);
-		const iconEl = selfEl.createDiv({
-			cls: icon ? 'tree-item-icon tag-along-folder-icon' : 'tree-item-icon collapse-icon',
-		});
+		let iconEl: HTMLElement;
+		if (heading) {
+			// A label without an icon keeps the empty spot, so every name starts on the same edge.
+			iconEl = selfEl.createDiv({ cls: 'tree-item-icon tag-along-folder-icon' });
+			if (icon) setIcon(iconEl, icon);
+		} else {
+			// A custom icon takes the place of the collapse arrow. Without `collapse-icon` it is not rotated.
+			iconEl = selfEl.createDiv({
+				cls: icon ? 'tree-item-icon tag-along-folder-icon' : 'tree-item-icon collapse-icon',
+			});
+			setIcon(iconEl, icon || 'right-triangle');
+		}
 		iconEl.toggleClass('is-collapsed', !expanded);
-		setIcon(iconEl, icon || 'right-triangle');
 		// Every folder starts with a capital; the rest keeps its spelling, so `domain/app` shows as "Domain/app".
 		const label = capitalize(node.label);
 		selfEl.createDiv({ cls: 'tree-item-inner nav-folder-title-content', text: label });

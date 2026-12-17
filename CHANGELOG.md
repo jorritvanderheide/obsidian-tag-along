@@ -3,6 +3,15 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
+## Unreleased
+
+- **Top-level folders are headed by small capital labels.** Each one shows its
+  icon, if you gave it one, and its name in small capitals, with its count. The
+  folders and notes under it line up with the name, and while you scroll, the
+  label stays at the top. Click a label to open or close it, as before. Folders
+  further down keep their arrows. Paper Trail heads
+  its stages the same way, so the two look like one set.
+
 ## 2.7.0
 
 - **Folder groups.** Put top-level folders together in a folder of their own:

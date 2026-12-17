@@ -182,7 +182,8 @@ If you want to work on the plugin:
   like `source` and `type` in a folder `Filed`, without changing a tag.
 - **Flat folders** - List every note below a folder in one list, without its
   sub-folders.
-- **Folder icons** - Show one of Obsidian's icons in place of a folder's arrow.
+- **Folder icons** - Show one of Obsidian's icons before a top-level folder's
+  name, or in place of a deeper folder's arrow.
 
 ### 5.4 Working with notes
 
