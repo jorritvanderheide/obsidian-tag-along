@@ -3,7 +3,7 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
-## Unreleased
+## 2.7.0
 
 - **Folder groups.** Put top-level folders together in a folder of their own:
   right-click a top-level folder and choose **Add to group**, then pick a group
