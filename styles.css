@@ -38,8 +38,9 @@
  * - The name at 11px, semibold, spaced 0.05em and muted, in a row's line height, so a label is
  *   as tall as a row.
  * - 12px above every label but the first.
- * - No arrow or chevron. A closed folder is its label and count with nothing under it, and
- *   clicking the label still opens and closes it.
+ * - A small arrow after the name: pointing right and always there while the folder is closed,
+ *   pointing down and only under the pointer or the keyboard while it's open. The label's own
+ *   icon stays what it is.
  * - In the pane, a label stays at the top while its rows scroll by.
  */
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-label {
@@ -66,6 +67,39 @@
 	position: static;
 	width: var(--icon-size);
 	margin-inline: 0 var(--size-4-1);
+}
+
+/*
+ * The arrow, as a mask in the label's own colour, so it follows the theme and needs nothing in
+ * the markup. It sits in the name's line, so a label stays as tall as a row.
+ */
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label .tree-item-inner::after {
+	content: '';
+	display: inline-block;
+	width: 1.1em;
+	height: 1.1em;
+	margin-inline-start: var(--size-2-2);
+	vertical-align: -0.2em;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='m9 18 6-6-6-6'/></svg>")
+		center / contain no-repeat;
+	opacity: 0;
+	transform: rotate(90deg);
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label:hover .tree-item-inner::after,
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label:focus-visible .tree-item-inner::after {
+	opacity: 1;
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .nav-folder.is-collapsed > .tag-along-label .tree-item-inner::after {
+	opacity: 1;
+	transform: none;
+}
+
+/* Where text runs right to left, a closed folder's arrow points left. */
+.mod-rtl .workspace-leaf-content[data-type='tag-along-view'] .nav-folder.is-collapsed > .tag-along-label .tree-item-inner::after {
+	transform: scaleX(-1);
 }
 
 .workspace-leaf-content[data-type='tag-along-view'] .nav-folder + .nav-folder > .tag-along-label,
