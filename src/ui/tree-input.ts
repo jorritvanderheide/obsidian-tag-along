@@ -75,6 +75,11 @@ export class TreeInput {
 		this.focusedId = el ? this.host.renderer().rowId(el) : null;
 		if (!el) return;
 		el.addClass('has-focus');
+		// A label stays at the top of the pane while its rows scroll by, and the nearest place
+		// to scroll a row to would be behind it. styles.css keeps that much of the top clear.
+		const scroller = el.closest<HTMLElement>('.nav-files-container');
+		const label = scroller?.querySelector<HTMLElement>('.tag-along-label');
+		scroller?.setCssProps({ '--tag-along-label-height': `${label?.offsetHeight ?? 0}px` });
 		el.scrollIntoView({ block: 'nearest' });
 	}
 

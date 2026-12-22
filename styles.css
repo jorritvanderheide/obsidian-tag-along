@@ -11,8 +11,9 @@
  * The indent per level matches `.tree-item-children` in Obsidian's own CSS. The level right
  * under a label adds none (see below), so a row is pulled back one level less than its depth.
  *
- * Every row that isn't a label starts its text 4px further in than Obsidian's, on the edge a
- * label's name starts on. The arrow of a folder sits in that padding, on the labels' icon edge.
+ * Every row that isn't a label starts its text on the edge a label's name starts on: the
+ * label's padding, its icon and the gap after it. An icon is wider on a phone, and the edge
+ * moves with it. The arrow of a folder sits in that padding, on the labels' icon edge.
  */
 .workspace-leaf-content[data-type='tag-along-view'] .tree-item-self {
 	--tag-along-indent: calc(
@@ -26,7 +27,7 @@
 }
 
 .workspace-leaf-content[data-type='tag-along-view'] .tree-item-self:not(.tag-along-label) {
-	padding-inline-start: calc(var(--size-4-6) + var(--size-4-1));
+	padding-inline-start: calc(var(--size-4-2) + var(--icon-size) + var(--size-4-1));
 }
 
 /*
@@ -47,24 +48,35 @@
 	position: sticky;
 	top: 0;
 	z-index: 1;
-	background-color: var(--background-secondary);
 	padding-inline-start: var(--size-4-2);
 	color: var(--text-muted);
 	font-size: calc(var(--font-ui-smaller) - 1px);
-	font-weight: var(--font-semibold);
 	letter-spacing: 0.05em;
 	line-height: calc(var(--nav-item-size) * var(--line-height-tight));
 	text-transform: uppercase;
 }
 
-/* Obsidian's hover colour is see-through, which would show rows passing under a stuck label. */
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label:hover {
+/*
+ * What a label keeps under the pointer. Its weight, or its name would change width. And a solid
+ * background: Obsidian's hover colour is see-through, which would show rows passing under a
+ * stuck label. Obsidian's own hover rule names more than this pane and a class, so these name
+ * the row's classes too, to come out ahead of it. The name still brightens, and that is the
+ * hover.
+ */
+.workspace-leaf-content[data-type='tag-along-view'] .tree-item-self.tag-along-label.is-clickable {
 	background-color: var(--background-secondary);
+	font-weight: var(--font-semibold);
+}
+
+/* Dragged into the main area or its own window, the pane is on that area's colour. */
+.workspace-split.mod-root .workspace-leaf-content[data-type='tag-along-view'] .tree-item-self.tag-along-label.is-clickable {
+	background-color: var(--background-primary);
 }
 
 /* The label's icon, or the empty spot of one, in line before the name. */
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-label .tree-item-icon {
 	position: static;
+	flex: none;
 	width: var(--icon-size);
 	margin-inline: 0 var(--size-4-1);
 }
@@ -72,14 +84,23 @@
 /*
  * The arrow, as a mask in the label's own colour, so it follows the theme and needs nothing in
  * the markup. It sits in the name's line, so a label stays as tall as a row.
+ *
+ * The name keeps room for it at its end and the arrow is placed in that room. As the last thing
+ * in the name's text it was cut off with the text, and a closed folder with a name wider than
+ * the pane showed no arrow at all.
  */
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label .tree-item-inner {
+	position: relative;
+	padding-inline-end: calc(1.1em + var(--size-2-2));
+}
+
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-label .tree-item-inner::after {
 	content: '';
-	display: inline-block;
+	position: absolute;
+	inset-inline-end: 0;
+	top: calc(50% - 0.55em);
 	width: 1.1em;
 	height: 1.1em;
-	margin-inline-start: var(--size-2-2);
-	vertical-align: -0.2em;
 	background-color: currentColor;
 	-webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='m9 18 6-6-6-6'/></svg>")
 		center / contain no-repeat;
@@ -88,7 +109,7 @@
 }
 
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-label:hover .tree-item-inner::after,
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label:focus-visible .tree-item-inner::after {
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-label.has-focus .tree-item-inner::after {
 	opacity: 1;
 }
 
@@ -113,10 +134,22 @@
  */
 .workspace-leaf-content[data-type='tag-along-view'] .nav-files-container {
 	padding-top: 0;
+	/* A row the keyboard moves to stops under a stuck label, not behind it. The height is
+	   measured when the keyboard moves (tree-input.ts). */
+	scroll-padding-top: var(--tag-along-label-height, 0px);
 }
 
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-folder:first-child > .tag-along-label {
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-folder:first-child > .tag-along-label,
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-file:first-child {
 	margin-top: var(--size-4-1);
+}
+
+/*
+ * Notes without a tag come after the last folder, on the same edge as that folder's own notes.
+ * The room a label gets above it keeps the two lists apart.
+ */
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-folder + .nav-file {
+	margin-top: var(--size-4-3);
 }
 
 /* The rows under a label, with no indent or guide line of their own: a label heads a list. */
@@ -162,7 +195,19 @@
 	box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
 }
 
-/* A folder's own icon replaces the collapse arrow and follows the row's color, like the arrow. */
+/*
+ * A label has a background of its own, which would cover the line where the label fills its
+ * folder: on top always, and at the bottom while the folder is closed. There the label draws it.
+ */
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-drop-before > .tag-along-label {
+	box-shadow: inset 0 2px 0 0 var(--interactive-accent);
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-drop-after.is-collapsed > .tag-along-label {
+	box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
+}
+
+/* A folder's own icon, or a label's, follows the row's color, like the collapse arrow it replaces. */
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-folder-icon {
 	color: currentColor;
 }

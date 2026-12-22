@@ -216,7 +216,9 @@ If you want to work on the plugin:
 
 Every tag becomes a folder, and every `/` in a tag becomes a level. The part
 before the first `/`, like `domain` in `domain/coding`, is the top-level tag,
-and each top-level tag is a tree at the top of the pane.
+and each top-level tag is a tree at the top of the pane. Its name heads the
+tree in small capitals, and stays at the top of the pane while you scroll
+through what's under it.
 
 A note tagged `#domain` and `#domain/coding` is listed in `domain/coding` only.
 Tag Along only lists a note in the deepest folders its tags reach, because
