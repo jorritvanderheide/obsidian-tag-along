@@ -145,6 +145,22 @@
 	/* A row the keyboard moves to stops under a stuck label, not behind it. The height is
 	   measured when the keyboard moves (tree-input.ts). */
 	scroll-padding-top: var(--tag-along-label-height, 0px);
+	/* A label is raised above its rows, and that stays inside the list. On a phone Obsidian
+	   floats the pane's buttons over the bottom of the list, raised as much as a label, and a
+	   label coming later would cover them and take their taps. */
+	isolation: isolate;
+}
+
+/*
+ * On a phone Obsidian gives the list its top padding back, with a rule that names the whole way
+ * down from the app. This names as much and the list besides, to take it off again.
+ */
+.is-mobile.is-floating-nav.is-phone
+	.workspace-drawer
+	.workspace-leaf-content[data-type='tag-along-view']
+	.nav-header
+	~ .nav-files-container.tag-along-labels:last-child {
+	padding-top: 0;
 }
 
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-folder:first-child > .tag-along-label,
@@ -158,6 +174,17 @@
  */
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-tree > .nav-folder + .nav-file {
 	margin-top: var(--size-4-3);
+}
+
+/*
+ * Folders under a label keep their guide lines, and a guide runs down from the middle of its
+ * folder's arrow. The arrows moved to the labels' icon edge with the text, 4px in, so the guides
+ * go with them: that much more margin before the line and as much less padding after it, which
+ * leaves the rows where they are.
+ */
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .nav-folder-children .nav-folder-children {
+	margin-inline-start: calc(var(--nav-item-children-margin-start, var(--nav-item-children-margin-left, 0px)) + var(--size-4-1));
+	padding-inline-start: calc(var(--nav-item-children-padding-start, var(--nav-item-children-padding-left, 0px)) - var(--size-4-1));
 }
 
 /* The rows under a label, with no indent or guide line of their own: a label heads a list. */
@@ -204,15 +231,33 @@
 }
 
 /*
- * A label has a background of its own, which would cover the line where the label fills its
- * folder: on top always, and at the bottom while the folder is closed. There the label draws it.
+ * With labels the line is drawn over the folder, not inside it. A label has a background of its
+ * own, and a focus ring that is a shadow too, and either would cover a shadow on the folder
+ * where the label fills it: a pinned folder, and the bottom of any closed one.
  */
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-drop-before > .tag-along-label {
-	box-shadow: inset 0 2px 0 0 var(--interactive-accent);
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-drop-before,
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-drop-after {
+	position: relative;
+	box-shadow: none;
 }
 
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-drop-after.is-collapsed > .tag-along-label {
-	box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-drop-before::before,
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-drop-after::after {
+	content: '';
+	position: absolute;
+	z-index: 2;
+	inset-inline: 0;
+	height: 2px;
+	background-color: var(--interactive-accent);
+	pointer-events: none;
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-drop-before::before {
+	top: 0;
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-drop-after::after {
+	bottom: 0;
 }
 
 /* A folder's own icon, or a label's, follows the row's color, like the collapse arrow it replaces. */

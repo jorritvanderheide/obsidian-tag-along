@@ -16,7 +16,8 @@ breaking is in [Compatibility](docs/compatibility.md).
   set.
 
 - **You can turn the labels off.** In a vault with many tags that have no
-  sub-tags, every one of them becomes a label. Turn off Settings → Tag Along →
+  sub-tags, every one of them becomes a label, and capitals hide how a name
+  like iOS is spelled. Turn off Settings → Tag Along →
   **Top-level folders as labels**, and top-level folders look like the folders
   inside them again, as they did before this release.
 
