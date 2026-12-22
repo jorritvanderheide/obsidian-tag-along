@@ -62,6 +62,11 @@ export class TagAlongSettingTab extends PluginSettingTab {
 						control: { type: 'toggle', key: 'filterFolders' },
 					},
 					{
+						name: 'Top-level folders as labels',
+						desc: 'Show the name of each top-level folder as a label in small capitals, which stays at the top while you scroll. Turn it off to show top-level folders like the folders inside them. That suits a vault with many tags that have no sub-tags.',
+						control: { type: 'toggle', key: 'folderLabels' },
+					},
+					{
 						type: 'page',
 						name: 'Folder order',
 						desc: 'Folders you dragged into place come first, and folders you pinned to the bottom come last. All the others follow the sort order, in between. To put one back in sort order, remove it here, or right-click it and choose "Follow sort order".',

@@ -11,6 +11,10 @@
  * The indent per level matches `.tree-item-children` in Obsidian's own CSS. The level right
  * under a label adds none (see below), so a row is pulled back one level less than its depth.
  *
+ * The labels can be turned off (Top-level folders as labels). The list has `tag-along-labels`
+ * while they're on, and everything a label changes about the rows around it hangs on that
+ * class, so with them off the tree is drawn as it was before there were labels.
+ *
  * Every row that isn't a label starts its text on the edge a label's name starts on: the
  * label's padding, its icon and the gap after it. An icon is wider on a phone, and the edge
  * moves with it. The arrow of a folder sits in that padding, on the labels' icon edge.
@@ -21,12 +25,16 @@
 			var(--nav-item-children-padding-start, var(--nav-item-children-padding-left, 0px)) +
 			var(--nav-indentation-guide-width, 0px)
 	);
-	--tag-along-offset: calc(max(var(--tag-along-depth, 1) - 1, 0) * var(--tag-along-indent));
+	--tag-along-offset: calc(var(--tag-along-depth, 0) * var(--tag-along-indent));
 	margin-inline-start: calc(-1 * var(--tag-along-offset));
 	border-inline-start: var(--tag-along-offset) solid transparent;
 }
 
-.workspace-leaf-content[data-type='tag-along-view'] .tree-item-self:not(.tag-along-label) {
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tree-item-self {
+	--tag-along-offset: calc(max(var(--tag-along-depth, 1) - 1, 0) * var(--tag-along-indent));
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tree-item-self:not(.tag-along-label) {
 	padding-inline-start: calc(var(--size-4-2) + var(--icon-size) + var(--size-4-1));
 }
 
@@ -132,7 +140,7 @@
  * The pane has no padding on top, which a label would stick below with rows showing through
  * it. The first label's margin gives that room instead.
  */
-.workspace-leaf-content[data-type='tag-along-view'] .nav-files-container {
+.workspace-leaf-content[data-type='tag-along-view'] .nav-files-container.tag-along-labels {
 	padding-top: 0;
 	/* A row the keyboard moves to stops under a stuck label, not behind it. The height is
 	   measured when the keyboard moves (tree-input.ts). */
@@ -140,7 +148,7 @@
 }
 
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-folder:first-child > .tag-along-label,
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-file:first-child {
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-tree > .nav-file:first-child {
 	margin-top: var(--size-4-1);
 }
 
@@ -148,7 +156,7 @@
  * Notes without a tag come after the last folder, on the same edge as that folder's own notes.
  * The room a label gets above it keeps the two lists apart.
  */
-.workspace-leaf-content[data-type='tag-along-view'] .tag-along-tree > .nav-folder + .nav-file {
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .tag-along-tree > .nav-folder + .nav-file {
 	margin-top: var(--size-4-3);
 }
 

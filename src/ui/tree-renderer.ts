@@ -25,6 +25,8 @@ export interface RenderState {
 	activePath(): string | null;
 	isSelected(path: string): boolean;
 	showNoteCount(): boolean;
+	/** Whether folders at the top of the tree are headed by labels. */
+	folderLabels(): boolean;
 	iconFor(node: FolderNode): string | undefined;
 }
 
@@ -161,8 +163,8 @@ export class TreeRenderer {
 
 		// A folder at the top of the tree heads its part of it with a label, the look Tag Along
 		// shares with Paper Trail's queue: its icon and its name in small capitals. Deeper folders
-		// stay folders.
-		const heading = depth === 0;
+		// stay folders, and so do these with the labels turned off.
+		const heading = depth === 0 && this.state.folderLabels();
 		const selfEl = itemEl.createDiv({
 			cls: `tree-item-self nav-folder-title is-clickable mod-collapsible${heading ? ' tag-along-label' : ''}`,
 			attr: { 'data-key': node.key, role: 'treeitem', 'aria-expanded': String(expanded) },

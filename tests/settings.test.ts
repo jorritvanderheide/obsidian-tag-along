@@ -199,17 +199,25 @@ describe('settings saved by released versions', () => {
 			folderOrderEnd: [],
 			folderIcons: { coding: 'code' },
 			folderGroups: [],
+			folderLabels: true,
 			includedFolders: ['Notes', 'Journal'],
 			excludedFolders: ['Templates', 'Archive'],
 		});
 	});
 
-	it('keeps 2.0.0 settings, with the settings added since empty', () => {
-		expect(migrateSettings(v2_0_0)).toEqual({ ...v2_0_0, filterOnlyFolders: [], exclusiveFolders: [], folderGroups: [] });
+	it('keeps 2.0.0 settings, with the settings added since empty or at their default', () => {
+		expect(migrateSettings(v2_0_0)).toEqual({ ...v2_0_0, filterOnlyFolders: [], exclusiveFolders: [], folderGroups: [], folderLabels: true });
 	});
 
 	it('keeps 2.5.1 settings as they are', () => {
-		expect(migrateSettings(v2_5_1)).toEqual({ ...v2_5_1, folderGroups: [] });
+		expect(migrateSettings(v2_5_1)).toEqual({ ...v2_5_1, folderGroups: [], folderLabels: true });
+	});
+
+	// Added in 2.8.0, on for every vault that has never said otherwise.
+	it('keeps the labels off once they were turned off', () => {
+		expect(migrateSettings({ ...v2_5_1, folderLabels: false }).folderLabels).toBe(false);
+		expect(migrateSettings({ ...v2_5_1, folderLabels: 'no' }).folderLabels).toBe(true);
+		expect(migrateSettings(v1_1_1).folderLabels).toBe(true);
 	});
 });
 

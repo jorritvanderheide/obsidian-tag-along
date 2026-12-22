@@ -15,6 +15,11 @@ breaking is in [Compatibility](docs/compatibility.md).
   arrows. Paper Trail heads its stages the same way, so the two look like one
   set.
 
+- **You can turn the labels off.** In a vault with many tags that have no
+  sub-tags, every one of them becomes a label. Turn off Settings → Tag Along →
+  **Top-level folders as labels**, and top-level folders look like the folders
+  inside them again, as they did before this release.
+
 ## 2.7.0
 
 - **Folder groups.** Put top-level folders together in a folder of their own:

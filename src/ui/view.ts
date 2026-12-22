@@ -83,6 +83,7 @@ export class TagAlongView extends ItemView implements HoverParent {
 			activePath: () => this.activePath,
 			isSelected: (path) => this.input.isSelected(path),
 			showNoteCount: () => this.plugin.settings.showNoteCount,
+			folderLabels: () => this.plugin.settings.folderLabels,
 			iconFor: (node) => (this.tree ? folderIcon(this.plugin.settings.folderIcons, this.tree, node) : undefined),
 		});
 
@@ -259,6 +260,9 @@ export class TagAlongView extends ItemView implements HoverParent {
 			return;
 		}
 		this.renderPending = false;
+		// What styles.css hangs the labels' layout on: the text edge the rows share with a label's
+		// name, and the room at the top of the list.
+		this.scrollEl.toggleClass('tag-along-labels', this.plugin.settings.folderLabels);
 		const scrollTop = this.scrollEl.scrollTop;
 		this.renderer.render(this.tree);
 		this.input.afterRender();

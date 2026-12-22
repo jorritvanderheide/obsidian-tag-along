@@ -218,7 +218,9 @@ Every tag becomes a folder, and every `/` in a tag becomes a level. The part
 before the first `/`, like `domain` in `domain/coding`, is the top-level tag,
 and each top-level tag is a tree at the top of the pane. Its name heads the
 tree in small capitals, and stays at the top of the pane while you scroll
-through what's under it.
+through what's under it. If you have many tags without sub-tags, that's a lot
+of labels. Turn off Settings → Tag Along → **Top-level folders as labels** to
+show them as ordinary folders.
 
 A note tagged `#domain` and `#domain/coding` is listed in `domain/coding` only.
 Tag Along only lists a note in the deepest folders its tags reach, because
@@ -338,6 +340,7 @@ in the settings are where you undo them.
 | --- | --- | --- |
 | **Compact folders** | On | Show a folder and its only sub-folder as one entry. |
 | **Filter folders** | On | Show your other top-level tags as grey folders, to narrow a folder's notes down. |
+| **Top-level folders as labels** | On | Show the name of each top-level folder as a label in small capitals, which stays at the top while you scroll. Turn it off to show top-level folders like the folders inside them. That suits a vault with many tags that have no sub-tags. |
 | **Folder order** | None | Folders you dragged into place come first, and folders you pinned to the bottom come last. All the others follow the sort order, in between. Remove one to put it back in sort order. |
 | **Top-level folders** | None | Sub-tags that get a folder of their own at the top of the tree. One with the same name as a top-level folder joins it. They aren't offered as filter folders. |
 | **Folder groups** | None | Top-level folders shown together in a folder of their own, a group. Notes keep their tags. Right-click a top-level folder and choose **Add to group** to start one; right-click a group to rename or ungroup it. A group can't share its name with a folder. Removing a group here puts its folders back at the top. |

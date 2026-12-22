@@ -15,6 +15,12 @@ export interface TagAlongSettings {
 	compactFolders: boolean;
 	filterFolders: boolean;
 	showUntagged: boolean;
+	/**
+	 * Whether a folder at the top of the tree is headed by a label: its name in small capitals,
+	 * staying at the top of the pane. Off shows it as a folder like the ones under it, which is
+	 * how every folder looked up to 2.7.0 and what a vault of many unnested tags wants.
+	 */
+	folderLabels: boolean;
 	openTagsInExplorer: boolean;
 	hiddenFolders: string[];
 	/** Top-level tags shown only as filter folders, not as folders of their own. */
@@ -50,6 +56,7 @@ export const DEFAULT_SETTINGS: TagAlongSettings = {
 	compactFolders: true,
 	filterFolders: true,
 	showUntagged: false,
+	folderLabels: true,
 	openTagsInExplorer: false,
 	hiddenFolders: [],
 	filterOnlyFolders: [],
@@ -111,6 +118,7 @@ export function migrateSettings(data: unknown): TagAlongSettings {
 		compactFolders: bool(source.compactFolders, d.compactFolders),
 		filterFolders: bool(source.filterFolders, d.filterFolders),
 		showUntagged: bool(source.showUntagged, d.showUntagged),
+		folderLabels: bool(source.folderLabels, d.folderLabels),
 		openTagsInExplorer: bool(source.openTagsInExplorer, d.openTagsInExplorer),
 		hiddenFolders: tags(source.hiddenFolders),
 		filterOnlyFolders: topLevelTags(source.filterOnlyFolders),
