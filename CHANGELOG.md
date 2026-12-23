@@ -3,7 +3,7 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
-## Unreleased
+## 2.8.0
 
 - **Top-level folders are headed by small capital labels.** Each one shows its
   icon, if you gave it one, and its name in small capitals. With **Show note
