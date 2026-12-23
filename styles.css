@@ -178,13 +178,27 @@
 
 /*
  * Folders under a label keep their guide lines, and a guide runs down from the middle of its
- * folder's arrow. The arrows moved to the labels' icon edge with the text, 4px in, so the guides
- * go with them: that much more margin before the line and as much less padding after it, which
- * leaves the rows where they are.
+ * folder's arrow. The arrows moved to the labels' icon edge with the text: as far in as the rows'
+ * padding above is more than Obsidian's own 24px, which is 4px with a mouse and 8px on a phone,
+ * where an icon is wider.
+ *
+ * So the guide is drawn that far in, as a line over the list, and Obsidian's own, a border, is
+ * kept for its width and made see-through. Nothing about the list's box changes, and no row
+ * moves, whatever a theme makes of the indent.
  */
 .workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .nav-folder-children .nav-folder-children {
-	margin-inline-start: calc(var(--nav-item-children-margin-start, var(--nav-item-children-margin-left, 0px)) + var(--size-4-1));
-	padding-inline-start: calc(var(--nav-item-children-padding-start, var(--nav-item-children-padding-left, 0px)) - var(--size-4-1));
+	position: relative;
+	border-inline-start-color: transparent;
+}
+
+.workspace-leaf-content[data-type='tag-along-view'] .tag-along-labels .nav-folder-children .nav-folder-children::before {
+	content: '';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: calc(var(--size-4-2) + var(--icon-size) + var(--size-4-1) - var(--size-4-6) - var(--nav-indentation-guide-width, 0px));
+	width: var(--nav-indentation-guide-width, 0px);
+	background-color: var(--nav-indentation-guide-color);
+	pointer-events: none;
 }
 
 /* The rows under a label, with no indent or guide line of their own: a label heads a list. */

@@ -146,6 +146,8 @@ If you want to work on the plugin:
 
 - **One tree per top-level tag** - `domain`, `source` and `status` each get a
   tree of their own, with their nested tags as folders.
+- **A label on each tree** - A top-level folder's name heads its tree as a
+  label in small capitals, and stays at the top while you scroll.
 - **A note in every folder it belongs to** - A note shows up under each of its
   tags.
 - **Compact folders** - A folder that holds nothing but one sub-folder is shown
