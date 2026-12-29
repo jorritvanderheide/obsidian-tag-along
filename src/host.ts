@@ -11,5 +11,7 @@ export interface PluginHost {
 	readonly app: App;
 	readonly settings: TagAlongSettings;
 	updateSettings(change: SettingsChange): Promise<void>;
+	/** Whether the vault's tags have been read, which happens once, when Obsidian's layout is first ready. */
+	readonly ready: boolean;
 	tree(): TagTree;
 }

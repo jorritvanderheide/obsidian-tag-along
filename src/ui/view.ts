@@ -135,7 +135,9 @@ export class TagAlongView extends ItemView implements HoverParent {
 		// A pane that comes back with the workspace opens before the plugin has read the vault's
 		// tags, which it does when the layout is ready. Drawing then would say there are no tagged
 		// notes, a moment before the tree. The plugin refreshes every view once it has read them.
-		if (!this.opened || !this.app.workspace.layoutReady) return;
+		// Asked of the plugin and not of the workspace, whose layout is not ready again each time
+		// a saved workspace is loaded, with nothing to refresh the pane after.
+		if (!this.opened || !this.plugin.ready) return;
 		const { settings } = this.plugin;
 		this.tree = this.plugin.tree();
 		this.input.forgetMissing();

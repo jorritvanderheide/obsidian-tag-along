@@ -24,6 +24,7 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 		(_version: number, settings: TagAlongSettings) => new TagTree(this.index.visibleNotes(), settings),
 	);
 	private settingTab!: TagAlongSettingTab;
+	ready = false;
 
 	tree(): TagTree {
 		return this.trees.get(this.index.version, this.settings);
@@ -101,6 +102,7 @@ export default class TagAlongPlugin extends Plugin implements PluginHost {
 		this.app.workspace.onLayoutReady(() => {
 			void this.fixFolderCase();
 			this.index.rebuild();
+			this.ready = true;
 			this.refreshViews();
 			this.registerIndexEvents();
 			// Show the view once on a fresh install; after that the workspace layout remembers it.
