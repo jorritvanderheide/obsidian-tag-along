@@ -3,7 +3,7 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
-## Unreleased
+## 2.8.1
 
 - **The pane no longer says "No tagged notes yet." while Obsidian starts.** It
   showed that line for a moment at every start and then drew your folders. Now
