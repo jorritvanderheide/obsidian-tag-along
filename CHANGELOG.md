@@ -3,6 +3,12 @@
 What changed in each release of Tag Along, newest first. What counts as
 breaking is in [Compatibility](docs/compatibility.md).
 
+## Unreleased
+
+- **The pane no longer says "No tagged notes yet." while Obsidian starts.** It
+  showed that line for a moment at every start and then drew your folders. Now
+  it stays empty until your tags are read, and draws once.
+
 ## 2.8.0
 
 - **Top-level folders are headed by small capital labels.** Each one shows its
